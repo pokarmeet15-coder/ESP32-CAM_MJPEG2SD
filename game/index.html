@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Los Santos Sandbox - 3D GTA V Prototype</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* HUD overlays */
+        .hud-element {
+            position: absolute;
+            z-index: 10;
+            pointer-events: none;
+            font-weight: bold;
+            text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.9);
+        }
+
+        /* Top Left: Mission Log */
+        #mission-log {
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border-left: 5px solid #f6b026;
+            padding: 15px 20px;
+            border-radius: 0 4px 4px 0;
+            max-width: 320px;
+            animation: slideIn 0.5s ease-out;
+        }
+        #mission-log h3 {
+            color: #f6b026;
+            font-size: 14px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        #mission-title {
+            font-size: 18px;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+        #objective-desc {
+            font-size: 14px;
+            font-weight: normal;
+            color: #ddd;
+            line-height: 1.4;
+        }
+        #objective-progress {
+            font-size: 14px;
+            color: #f6b026;
+            margin-top: 5px;
+        }
+
+        /* Top Right: Weapon & Ammo */
+        #weapon-hud {
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.65);
+            padding: 12px 20px;
+            border-radius: 4px;
+            text-align: right;
+            border-right: 4px solid #fff;
+            min-width: 180px;
+            display: none; /* hidden until weapon acquired */
+        }
+        #weapon-name {
+            font-size: 14px;
+            text-transform: uppercase;
+            color: #aaa;
+            letter-spacing: 1px;
+            margin-bottom: 2px;
+        }
+        #ammo-display {
+            font-size: 28px;
+            color: #fff;
+            letter-spacing: 1px;
+        }
+        #ammo-clip {
+            font-size: 28px;
+        }
+        #ammo-reserve {
+            font-size: 18px;
+            color: #888;
+        }
+
+        /* Bottom Left: Minimap & Health */
+        #minimap-container {
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            width: 170px;
+            height: 170px;
+            position: absolute;
+            z-index: 10;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        #minimap {
+            width: 100%;
+            height: 100%;
+            background: #111;
+        }
+        #stat-bars {
+            position: absolute;
+            bottom: 20px;
+            left: 200px;
+            z-index: 10;
+            width: 180px;
+            background: rgba(0,0,0,0.5);
+            padding: 8px;
+            border-radius: 4px;
+        }
+        .bar-container {
+            width: 100%;
+            height: 10px;
+            background: rgba(255, 0, 0, 0.3);
+            border-radius: 2px;
+            margin-bottom: 6px;
+            overflow: hidden;
+            border: 1px solid rgba(0,0,0,0.5);
+        }
+        .bar-container:last-child {
+            margin-bottom: 0;
+            background: rgba(0, 0, 255, 0.3);
+        }
+        #health-bar {
+            width: 100%;
+            height: 100%;
+            background: #2ecc71;
+            transition: width 0.1s ease;
+        }
+        #stamina-bar {
+            width: 100%;
+            height: 100%;
+            background: #3498db;
+            transition: width 0.1s ease;
+        }
+
+        /* Bottom Center: Interaction prompt */
+        #interaction-prompt {
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 10px 25px;
+            border-radius: 30px;
+            font-size: 16px;
+            color: #fff;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            border: 1px dashed rgba(255, 255, 255, 0.4);
+            display: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+        #interaction-key {
+            background: #f1c40f;
+            color: #000;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 900;
+            margin-right: 8px;
+        }
+
+        /* Center screen: Crosshair */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            pointer-events: none;
+            display: none; /* Only visible when aiming */
+        }
+        .crosshair-line {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+            box-shadow: 0 0 2px rgba(0,0,0,0.8);
+        }
+        .ch-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #fff;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 3px rgba(0,0,0,0.9);
+        }
+        .ch-top { width: 2px; height: 10px; left: -1px; top: -16px; }
+        .ch-bottom { width: 2px; height: 10px; left: -1px; top: 6px; }
+        .ch-left { width: 10px; height: 2px; left: -16px; top: -1px; }
+        .ch-right { width: 10px; height: 2px; left: 6px; top: -1px; }
+
+        /* Overlays: Screen Flash & Damage visual */
+        #damage-flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 101;
+            background: rgba(255, 0, 0, 0.25);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.1s ease;
+        }
+
+        /* Fullscreen screens: Main Menu, Game Over, Mission Accomplished */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .screen-title {
+            font-size: 50px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: #f1c40f;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(241, 196, 15, 0.3);
+        }
+
+        .screen-subtitle {
+            font-size: 18px;
+            color: #ccc;
+            margin-bottom: 40px;
+            max-width: 600px;
+            line-height: 1.6;
+        }
+
+        .btn {
+            background: #f1c40f;
+            color: #000;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(241,196,15,0.4);
+            pointer-events: auto;
+        }
+        .btn:hover {
+            background: #fff;
+            box-shadow: 0 4px 20px rgba(255,255,255,0.6);
+            transform: translateY(-2px);
+        }
+
+        .controls-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            max-width: 500px;
+            margin-bottom: 40px;
+            background: rgba(255,255,255,0.05);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.1);
+            text-align: left;
+            font-size: 15px;
+        }
+        .controls-list div {
+            padding: 4px 0;
+        }
+        .key-tag {
+            background: rgba(255,255,255,0.15);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+            font-weight: bold;
+            color: #f1c40f;
+        }
+
+        /* Mission Accomplished Banner style */
+        #victory-screen {
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+        }
+        #victory-screen .screen-title {
+            font-size: 70px;
+            color: #2ecc71;
+            text-shadow: 0 0 20px rgba(46, 204, 113, 0.5);
+            margin-bottom: 10px;
+            animation: growIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .victory-stats {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(46, 204, 113, 0.3);
+            border-radius: 8px;
+            padding: 20px 30px;
+            margin-bottom: 30px;
+            font-size: 18px;
+            color: #ddd;
+            min-width: 320px;
+            text-align: left;
+        }
+        .victory-stats div {
+            margin: 10px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+        .victory-stats span {
+            color: #2ecc71;
+            font-weight: bold;
+        }
+
+        /* Screen: Game Over */
+        #gameover-screen {
+            background: rgba(44, 0, 0, 0.9);
+            display: none;
+        }
+        #gameover-screen .screen-title {
+            font-size: 80px;
+            color: #e74c3c;
+            text-shadow: 0 0 20px rgba(231, 76, 60, 0.5);
+        }
+
+        /* Pointer Lock Prompt Overlay */
+        #pointer-lock-prompt {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 150;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-50px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes growIn {
+            from { transform: scale(0.6); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Damage Indicator Overlay -->
+        <div id="damage-flash"></div>
+
+        <!-- 3D Canvas will be injected here -->
+
+        <!-- Top Left: Mission Log -->
+        <div id="mission-log" class="hud-element">
+            <h3>Active Mission</h3>
+            <div id="mission-title">PROJECT INFILTRATION</div>
+            <div id="objective-desc">Walk around and explore. Find a set of wheels.</div>
+            <div id="objective-progress">Progress: 0 / 1</div>
+        </div>
+
+        <!-- Top Right: Weapon Display -->
+        <div id="weapon-hud" class="hud-element">
+            <div id="weapon-name">Carbine Rifle</div>
+            <div id="ammo-display">
+                <span id="ammo-clip">30</span><span id="ammo-reserve"> / 120</span>
+            </div>
+        </div>
+
+        <!-- Bottom Left: Minimap & Stats -->
+        <div id="minimap-container">
+            <canvas id="minimap" width="170" height="170"></canvas>
+        </div>
+        <div id="stat-bars">
+            <div class="bar-container">
+                <div id="health-bar"></div>
+            </div>
+            <div class="bar-container">
+                <div id="stamina-bar"></div>
+            </div>
+        </div>
+
+        <!-- Bottom Center: Interaction Prompt -->
+        <div id="interaction-prompt" class="hud-element">
+            <span id="interaction-key">E</span><span id="interaction-text">Enter Vehicle</span>
+        </div>
+
+        <!-- Aim Crosshair -->
+        <div id="crosshair">
+            <div class="ch-dot"></div>
+            <div class="crosshair-line ch-top"></div>
+            <div class="crosshair-line ch-bottom"></div>
+            <div class="crosshair-line ch-left"></div>
+            <div class="crosshair-line ch-right"></div>
+        </div>
+
+        <!-- Start/Main Menu Screen -->
+        <div id="menu-screen" class="overlay-screen">
+            <h1 class="screen-title">Los Santos Sandbox</h1>
+            <p class="screen-subtitle">
+                A playable 3D GTA-inspired prototype. Explore the city block, drive an arcade-style muscle car, equip a rifle, and complete the heist infiltration mission! Built with Three.js.
+            </p>
+
+            <h2 style="color: #f1c40f; margin-bottom: 15px; text-transform: uppercase; font-size: 16px; letter-spacing: 2px;">Controls</h2>
+            <div class="controls-list">
+                <div><span class="key-tag">W, A, S, D</span> Move / Drive</div>
+                <div><span class="key-tag">Mouse</span> Look Around</div>
+                <div><span class="key-tag">Shift</span> Run (On Foot)</div>
+                <div><span class="key-tag">Space</span> Jump / Handbrake (Car)</div>
+                <div><span class="key-tag">Right Mouse</span> Aim Weapon (Over Shoulder)</div>
+                <div><span class="key-tag">Left Mouse</span> Fire Weapon (While Aiming)</div>
+                <div><span class="key-tag">E</span> Interact / Enter/Exit Car</div>
+                <div><span class="key-tag">R</span> Reload Gun</div>
+            </div>
+
+            <button class="btn" id="start-btn">Start Game</button>
+        </div>
+
+        <!-- Pointer Lock Screen -->
+        <div id="pointer-lock-prompt">
+            <h1 class="screen-title" style="font-size: 32px; color: #fff;">Click to Resume</h1>
+            <p class="screen-subtitle" style="font-size: 15px; margin-bottom: 20px;">Game is paused. Click anywhere on screen to refocus and resume.</p>
+        </div>
+
+        <!-- Victory/Mission Accomplished Screen -->
+        <div id="victory-screen" class="overlay-screen">
+            <h1 class="screen-title">MISSION PASSED!</h1>
+            <p class="screen-subtitle" style="color: #2ecc71; font-size: 20px; font-weight: bold; margin-bottom: 20px;">RESPECT +</p>
+
+            <div class="victory-stats">
+                <div>Time Taken: <span id="stat-time">0:00</span></div>
+                <div>Drones Destroyed: <span id="stat-drones">0 / 5</span></div>
+                <div>Health Remaining: <span id="stat-health">100%</span></div>
+            </div>
+
+            <button class="btn" id="restart-victory-btn">Play Again</button>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameover-screen" class="overlay-screen">
+            <h1 class="screen-title">WASTED</h1>
+            <p class="screen-subtitle">You flatlined during the infiltration. The syndicate won't be pleased.</p>
+            <button class="btn" id="restart-gameover-btn" style="background: #e74c3c; box-shadow: 0 4px 15px rgba(231,76,60,0.4);">Respawn</button>
+        </div>
+    </div>
+
+    <!-- Script imports -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="js/sound.js"></script>
+    <script src="js/world.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/vehicle.js"></script>
+    <script src="js/combat.js"></script>
+    <script src="js/hud.js"></script>
+    <script src="js/mission.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
