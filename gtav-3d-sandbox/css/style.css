@@ -1,0 +1,373 @@
+/* Font import */
+@import url('https://fonts.googleapis.com/css2?family=Chalet:wght@700&family=Roboto+Condensed:wght@400;700&display=swap');
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+}
+
+body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #000;
+    font-family: 'Roboto Condensed', sans-serif;
+}
+
+#game-container {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+}
+
+#hud {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    pointer-events: none; /* Let clicks pass through to game container */
+}
+
+/* Make HUD elements interactive where needed */
+#hud button {
+    pointer-events: auto;
+}
+
+/* Common Panel Styling */
+.hud-panel {
+    position: absolute;
+    background: rgba(0, 0, 0, 0.65);
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    color: #fff;
+    padding: 10px 15px;
+    border-radius: 4px;
+}
+
+/* Top Right: Weapon & Ammo */
+#weapon-hud {
+    top: 20px;
+    right: 20px;
+    text-align: right;
+    min-width: 140px;
+    font-family: 'Roboto Condensed', sans-serif;
+}
+
+#weapon-name {
+    font-size: 1.4rem;
+    font-weight: bold;
+    color: #f0c030; /* GTA yellow-orange tint */
+    letter-spacing: 1px;
+}
+
+#ammo-counter {
+    font-size: 1.1rem;
+    color: #ccc;
+    margin-top: 4px;
+}
+
+/* Top Left: Quest Log */
+#quest-hud {
+    top: 20px;
+    left: 20px;
+    max-width: 320px;
+    border-left: 5px solid #f0c030;
+}
+
+#mission-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #f0c030;
+    letter-spacing: 2px;
+}
+
+#quest-objective {
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: #ffffff;
+    margin-top: 5px;
+    line-height: 1.25;
+}
+
+/* Bottom Left: Radar/Minimap & Stats */
+#radar-container {
+    position: absolute;
+    bottom: 25px;
+    left: 25px;
+    width: 150px;
+    height: 180px;
+    background: rgba(0, 0, 0, 0.5);
+    border: 3px solid #111;
+    border-radius: 5px;
+    padding: 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#minimap-canvas {
+    width: 100%;
+    height: 140px;
+    background: #1e1e1e;
+    border-bottom: 2px solid #222;
+}
+
+#player-bars {
+    width: 100%;
+    height: 32px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    padding: 2px 4px;
+}
+
+.bar-container {
+    width: 100%;
+    height: 8px;
+    background-color: #2a2a2a;
+    border: 1px solid #000;
+    border-radius: 1px;
+    overflow: hidden;
+}
+
+.bar {
+    height: 100%;
+    width: 100%;
+    transition: width 0.15s ease-out;
+}
+
+.bar.health {
+    background: linear-gradient(to right, #248a3d, #39d353); /* GTA Health Green */
+}
+
+.bar.armor {
+    background: linear-gradient(to right, #1d6aa3, #2997e6); /* GTA Armor Blue */
+}
+
+/* Interaction Prompts */
+.hud-prompt {
+    position: absolute;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10, 10, 10, 0.85);
+    color: #fff;
+    padding: 12px 25px;
+    font-size: 1.1rem;
+    font-weight: bold;
+    border-radius: 3px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+    border-left: 4px solid #f0c030;
+    letter-spacing: 0.5px;
+    transition: opacity 0.2s, transform 0.2s;
+    text-align: center;
+}
+
+.hud-prompt .key {
+    background: #f0c030;
+    color: #000;
+    padding: 2px 8px;
+    border-radius: 3px;
+    margin: 0 4px;
+    font-family: monospace;
+    font-size: 1.2rem;
+}
+
+.hidden {
+    display: none !important;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Crosshair aiming white dot */
+#crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1.5px solid rgba(0, 0, 0, 0.8);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 20;
+}
+
+/* Controls Helper Widget */
+#controls-helper {
+    position: absolute;
+    bottom: 15px;
+    right: 20px;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 5px 12px;
+    color: #ccc;
+    font-size: 0.85rem;
+    border-radius: 3px;
+    letter-spacing: 0.5px;
+}
+
+/* Welcome Overlay */
+#instructions-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    pointer-events: auto;
+}
+
+.modal-content {
+    background: #151515;
+    border: 3px solid #f0c030;
+    padding: 30px 40px;
+    max-width: 600px;
+    border-radius: 8px;
+    text-align: center;
+    color: #fff;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+}
+
+.modal-content h2 {
+    font-family: 'Roboto Condensed', sans-serif;
+    font-size: 2.2rem;
+    color: #f0c030;
+    margin-bottom: 15px;
+    letter-spacing: 1px;
+}
+
+.modal-content p {
+    font-size: 1.1rem;
+    color: #bbb;
+    margin-bottom: 25px;
+    line-height: 1.4;
+}
+
+.control-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 30px;
+    background: #202020;
+    padding: 15px;
+    border-radius: 5px;
+    text-align: left;
+}
+
+.control-item {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #333;
+    padding-bottom: 5px;
+    font-size: 1rem;
+}
+
+.control-item:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.control-item strong {
+    color: #f0c030;
+}
+
+.control-item span {
+    color: #eee;
+}
+
+#start-btn {
+    background: #f0c030;
+    color: #000;
+    border: none;
+    padding: 12px 35px;
+    font-size: 1.2rem;
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.2s, transform 0.1s;
+    letter-spacing: 1px;
+}
+
+#start-btn:hover {
+    background: #fff;
+}
+
+#start-btn:active {
+    transform: scale(0.97);
+}
+
+/* Mission Passed Screen Overlay */
+#mission-passed-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.4);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 50;
+    animation: fadeIn 0.5s forwards;
+}
+
+#mission-passed-overlay .banner {
+    background: rgba(0,0,0,0.85);
+    width: 100%;
+    padding: 40px 0;
+    text-align: center;
+    border-top: 4px solid #f0c030;
+    border-bottom: 4px solid #f0c030;
+    transform: scaleY(0);
+    animation: expandBanner 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+#mission-passed-overlay .pass-text {
+    font-size: 4rem;
+    font-weight: 900;
+    letter-spacing: 12px;
+    color: #f0c030;
+    text-shadow: 0 0 10px rgba(240, 192, 48, 0.5);
+    animation: textZoom 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+#mission-passed-overlay .pass-sub {
+    font-size: 1.5rem;
+    letter-spacing: 6px;
+    color: #fff;
+    margin-top: 10px;
+    opacity: 0;
+    animation: fadeInDelayed 1s 0.4s forwards;
+}
+
+/* CSS Animations */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes expandBanner {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+}
+
+@keyframes textZoom {
+    from { transform: scale(0.6); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes fadeInDelayed {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
