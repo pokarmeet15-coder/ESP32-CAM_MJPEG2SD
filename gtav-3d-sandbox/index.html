@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Los Santos Sandbox Prototype</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Load Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <!-- Game Canvas Container -->
+    <div id="game-container"></div>
+
+    <!-- HUD Overlay -->
+    <div id="hud">
+        <!-- Top Right: Weapon & Ammo Info -->
+        <div id="weapon-hud" class="hud-panel">
+            <div id="weapon-name">UNARMED</div>
+            <div id="ammo-counter"><span id="ammo-clip">0</span> / <span id="ammo-reserve">0</span></div>
+        </div>
+
+        <!-- Bottom Left: Minimap & Stats -->
+        <div id="radar-container">
+            <canvas id="minimap-canvas" width="150" height="150"></canvas>
+            <div id="player-bars">
+                <!-- Health Bar -->
+                <div class="bar-container">
+                    <div id="health-bar" class="bar health"></div>
+                </div>
+                <!-- Armor Bar -->
+                <div class="bar-container">
+                    <div id="armor-bar" class="bar armor"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Left: Quest Log & Mission Info -->
+        <div id="quest-hud" class="hud-panel">
+            <div id="mission-title">MISSION ACTIVE</div>
+            <div id="quest-objective">Drive to the warehouse</div>
+        </div>
+
+        <!-- Bottom Center: Contextual Action Prompts -->
+        <div id="interaction-prompt" class="hud-prompt hidden">Press <span class="key">E</span> to Enter Vehicle</div>
+
+        <!-- Center Screen: Aiming Reticle (GTA-V style simple white dot) -->
+        <div id="crosshair" class="hidden"></div>
+
+        <!-- Splash / Welcome Instructions overlay (automatically fades after game start or interaction) -->
+        <div id="instructions-overlay">
+            <div class="modal-content">
+                <h2>LOS SANTOS SANDBOX PROTOTYPE</h2>
+                <p>Welcome to this GTA V inspired playable 3D sandbox prototype.</p>
+                <div class="control-grid">
+                    <div class="control-item"><strong>W, A, S, D / Arrows</strong><span>Move / Drive</span></div>
+                    <div class="control-item"><strong>Mouse</strong><span>Look Around</span></div>
+                    <div class="control-item"><strong>Shift</strong><span>Sprint / Acceleration</span></div>
+                    <div class="control-item"><strong>E</strong><span>Enter / Exit Vehicle</span></div>
+                    <div class="control-item"><strong>Right Click</strong><span>Hold to Aim Weapon</span></div>
+                    <div class="control-item"><strong>Left Click</strong><span>Shoot (While Aiming)</span></div>
+                    <div class="control-item"><strong>Space</strong><span>Handbrake / Jump</span></div>
+                </div>
+                <button id="start-btn">START GAME</button>
+            </div>
+        </div>
+
+        <!-- GTA V style MISSION PASSED Overlay screen -->
+        <div id="mission-passed-overlay" class="hidden">
+            <div class="banner">
+                <div class="pass-text">MISSION PASSED</div>
+                <div class="pass-sub">PROTOTYPE COMPLETE</div>
+            </div>
+        </div>
+
+        <!-- Controls Helper Widget on screen -->
+        <div id="controls-helper">
+            <div>[W,A,S,D] Move | [E] Interact | [Hold Right Click] Aim | [Left Click] Shoot</div>
+        </div>
+    </div>
+
+    <!-- Script Modules -->
+    <script src="js/world.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/vehicle.js"></script>
+    <script src="js/combat.js"></script>
+    <script src="js/mission.js"></script>
+    <script src="js/hud.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
