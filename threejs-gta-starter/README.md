@@ -2,7 +2,7 @@
 
 A production-ready, zero-configuration 3D web-based game starter template built with **Three.js** and modern vanilla JavaScript (ES Modules).
 
-This project sets up a stable 3D camera system, first-person exploration, gravity-based mechanics, and keyboard/mouse controls using web standards. No Node.js bundling, complex toolchains, or heavy external downloads are required.
+This project sets up a stable 3D camera system, first-person exploration, gravity-based mechanics, keyboard/mouse controls, and **two driveable vehicles (Car and Bike) with distinct handling characteristics**—all utilizing web standards. No Node.js bundling, complex toolchains, or heavy external downloads are required.
 
 ---
 
@@ -105,46 +105,60 @@ To ensure **frame-rate independent movement**, we calculate **Delta Time ($\Delt
 
 ---
 
-## 4. Key Starter Code Breakdown
+## 4. Vehicle Physics Architecture
 
-### Responsive WebGL Canvas
-The renderer is configured to scale with the browser window dynamically:
-```javascript
-function onWindowResize() {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-}
-```
+Our starter template implements two highly distinct vehicle handling characteristics designed to teach arcade driving physics:
 
-### Locking and Capturing the Mouse
-We use the browser's native **Pointer Lock API** to capture mouse control. This lets the user look around infinitely without the mouse cursor sliding off the screen or clicking outside the window:
-```javascript
-blocker.addEventListener('click', () => {
-    document.body.requestPointerLock();
-});
-```
+### A. Ackermann-Style Steering Physics
+True car steering turns wheels on a circular path where the inner front wheel turns slightly sharper than the outer front wheel (Ackermann geometry).
+To simulate this in our engine efficiently:
+* We track the car's orientation yaw ($\psi$) and linear forward speed ($s$).
+* Steering input alters the front wheel steering angle ($\theta$). When keys are released, the wheel returns to center at `reboundSteer` speed.
+* On each physics tick, we update the car's yaw ($\psi$) proportional to its speed and wheel steering angle:
+  $$\Delta \psi = \theta \times s \times c \times \Delta t$$
+  *(where $c$ is a scaling multiplier to match realistic turning circles).*
+* The car travels in its forward heading direction defined by the yaw angle:
+  $$\vec{v} = [\sin(\psi) \cdot s, \ 0, \ \cos(\psi) \cdot s]$$
 
-### Delta-Time Physics Integration
-```javascript
-// Damping (friction) slows the player down gradually
-const frictionFactor = Math.exp(-CONFIG.friction * deltaTime);
-gameState.player.velocity.x *= frictionFactor;
-gameState.player.velocity.z *= frictionFactor;
+### B. Car Mode (Heavy & Progressive)
+* **Massive Feel:** Heavy chassis with progressive acceleration (`accel = 25.0`) and solid top speeds (`maxSpeed = 40.0`).
+* **Steering Rebound:** Returns to center slowly (`reboundSteer = 6.0`) simulating hydraulic friction.
+* **Handbrake Drifting:** Pressing `Space` engages rear locking brakes (`brakes = 15.0`), allowing players to drift and pivot the vehicle's rear around tight corners.
+* **Animate Rotating Wheels:**
+  - Front wheels pivot left/right relative to the body to reflect the physical steering angle (`carFrontLeftWheel.rotation.y = steerAngle`).
+  - All four wheels spin dynamically around their local X axes proportional to the speed and wheel circumference (`wheel.rotation.x -= speed * deltaTime / radius`).
 
-// Apply continuous gravity
-gameState.player.velocity.y -= CONFIG.gravity * deltaTime;
+### C. Bike Mode (Agile & Snappy)
+* **Hyper-Acceleration:** Lightning-fast engine power (`accel = 45.0`) and tight turning capability (`maxSteer = 0.65`).
+* **Interactive Leaning / Lean Tilt:** When steering sharply, the bike frame automatically tilts/rolls horizontally on its Z-axis into the turn (`tiltAngle`) to simulate centrifugal counter-balancing:
+  $$\text{rollAngle} \propto \text{speed} \times \text{steerAngle}$$
+* **Steerable Fork:** Rotating handlebars and front fork align dynamically with the steering yaw (`bikeHandlebars.rotation.y = steerAngle`).
 
-// Move player based on calculated velocity and delta-time
-gameState.player.position.addScaledVector(gameState.player.velocity, deltaTime);
-```
+### D. Third-Person Smooth Follow Camera
+To give players a sense of speed and scale, the camera transitions to an elegant third-person follow perspective when driving:
+* The camera sits a fixed distance behind (`distanceOffset = 8.5`) and above (`heightOffset = 4.2`) the vehicle's coordinates.
+* Rather than snapping rigidly behind the car, we smoothly interpolate (**LERP**) the camera position over time:
+  $$\vec{p}_{\text{camera}} = \text{Lerp}(\vec{p}_{\text{camera}}, \ \vec{p}_{\text{target}}, \ 8 \cdot \Delta t)$$
+* This adds an organic trailing elasticity when accelerating, decelerating, or drifting around corners!
+* **Free-Look System:** Players can still move the mouse to orbit the camera and view their vehicle from the front or sides while driving.
 
 ---
 
-## 5. Next Steps for Customization
+## 5. Switch Modes Dynamically
 
-Once the template is running, you can immediately expand it:
-1. **Change the Ground Grid size:** Modify `groundSize` in `createEnvironment` to scale the sandbox.
-2. **Increase Acceleration:** Tweak `CONFIG.playerSpeed` and `CONFIG.friction` in the `CONFIG` object to change movement physics from arcade-fast to heavy-realistic.
-3. **Add 3D Models:** Replace the simple box obstacles with actual glTF/GLB models using Three.js's `GLTFLoader` module.
-4. **Build Driving Mechanics:** Create a custom car chassis mesh, listen to arrow keys, and write simple steering math affecting the car's position/yaw to implement driving!
+You can switch modes at any time using the keyboard keys:
+* **`[1]` or `[F]`:** Walk around on foot (First-Person Perspective).
+* **`[2]` or `[C]`:** Hop into the driveable **Car**.
+* **`[3]` or `[B]`:** Hop onto the driveable **Sports Bike**.
+
+When you switch modes, the template seamlessly relocates the active character and switches HUD diagnostic details, helping you test different exploration elements instantly.
+
+---
+
+## 6. How to Customize Handling Coefficients
+
+At the top of the inline `<script type="module">` inside `index.html`, you will find the global `CONFIG` object. You can adjust these numbers to quickly balance the game:
+
+* To make the car drift more, reduce `damping` (drift correction factor).
+* To make the bike wheelie or jump, you can add vertical vertical velocity on spacebar press.
+* To change the camera's spring tension, adjust the `lerpCoeff` multiplier inside `updateFollowCamera()`.
