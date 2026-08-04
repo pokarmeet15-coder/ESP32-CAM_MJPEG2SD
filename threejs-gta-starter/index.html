@@ -1,0 +1,1415 @@
+<!--
+=============================================================================
+THREE.JS 3D GTA-INSPIRED STARTER TEMPLATE WITH CAR & BIKE DRIVING PHYSICS
+=============================================================================
+How to Run This Project:
+1. Save this file as 'index.html' inside your project directory (e.g., 'threejs-gta-starter/').
+2. Start a simple local development server to avoid CORS/ES module policy restrictions:
+   - Using Node.js/npm:
+     Run 'npx http-server' or 'npx serve' in your terminal, then open the provided URL.
+   - Using Python 3:
+     Run 'python -m http.server 8000' in your terminal, then visit 'http://localhost:8000'.
+   - Using Python 2:
+     Run 'python -m SimpleHTTPServer 8000' in your terminal, then visit 'http://localhost:8000'.
+   - Using VS Code:
+     Right-click the file and choose "Open with Live Server" (if the extension is installed).
+3. Click anywhere on the screen to lock your mouse pointer and start exploring!
+=============================================================================
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js GTA Starter Template - Vehicles Edition</title>
+    <style>
+        /* Reset margins and hide scrollbars to ensure a full-screen canvas experience */
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        /* 3D WebGL canvas stretching to fill the entire viewport */
+        #game-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Overlay prompting the user to click to capture mouse pointer (Pointer Lock API) */
+        #blocker {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #ffffff;
+            text-align: center;
+            z-index: 10;
+            transition: background-color 0.3s ease;
+            cursor: pointer;
+        }
+
+        #instructions {
+            background: rgba(20, 20, 20, 0.85);
+            padding: 35px;
+            border-radius: 12px;
+            border: 2px solid #3a3a3a;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            max-width: 550px;
+        }
+
+        #instructions h1 {
+            margin-top: 0;
+            font-size: 2.0rem;
+            color: #00ffcc;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #instructions p {
+            font-size: 1.05rem;
+            line-height: 1.5;
+            color: #dddddd;
+            margin-bottom: 15px;
+        }
+
+        .keys-list {
+            margin: 15px 0;
+            text-align: left;
+            display: inline-block;
+            font-size: 0.95rem;
+        }
+
+        .key-row {
+            margin-top: 6px;
+        }
+
+        .key-badge {
+            background-color: #444;
+            color: #fff;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-weight: bold;
+            border-bottom: 2px solid #222;
+        }
+
+        /* Mode Selector Overlay inside instructions */
+        .mode-legend {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px dashed rgba(255, 255, 255, 0.2);
+        }
+
+        .mode-item {
+            text-align: center;
+        }
+
+        .mode-key {
+            color: #00ffcc;
+            font-weight: bold;
+            font-family: monospace;
+        }
+
+        /* Diagnostic HUD positioned at the top-left */
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(10, 10, 10, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #00ff66;
+            padding: 15px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            line-height: 1.45;
+            border-radius: 6px;
+            pointer-events: none; /* Allows mouse events to pass through to canvas when unlocked */
+            z-index: 5;
+            min-width: 260px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        #hud h3 {
+            margin: 0 0 8px 0;
+            font-size: 0.95rem;
+            color: #ffffff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            padding-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .hud-line {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .hud-val {
+            color: #00e5ff;
+            font-weight: bold;
+        }
+
+        #hud-mode {
+            color: #ff3366;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        /* HUD Driving Mode indicators */
+        #hud-vehicle-specs {
+            margin-top: 5px;
+            padding-top: 5px;
+            border-top: 1px dashed rgba(255,255,255,0.15);
+        }
+
+        /* Bottom HUD Quick Reference */
+        #bottom-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 10, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #ffffff;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-size: 0.9rem;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            z-index: 4;
+            pointer-events: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+        }
+
+        .bottom-mode-btn {
+            background: none;
+            border: none;
+            color: #888;
+            font-family: inherit;
+            font-size: 0.85rem;
+            padding: 4px 10px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .bottom-mode-btn.active {
+            color: #00ffcc;
+            background: rgba(0, 255, 204, 0.15);
+            border: 1px solid rgba(0, 255, 204, 0.3);
+            font-weight: bold;
+        }
+
+        /* Simple Reticle in the center of screen for first-person orientation */
+        #reticle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 2;
+            transition: opacity 0.2s ease;
+        }
+
+        #reticle::before, #reticle::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+        }
+
+        #reticle::before {
+            top: 4px;
+            left: -5px;
+            width: 20px;
+            height: 2px;
+        }
+
+        #reticle::after {
+            top: -5px;
+            left: 4px;
+            width: 2px;
+            height: 20px;
+        }
+
+        /* Error modal container */
+        #error-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #200505;
+            color: #ff4d4d;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            font-family: sans-serif;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #error-overlay h2 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        #error-overlay p {
+            font-size: 1.2rem;
+            max-width: 600px;
+            line-height: 1.5;
+            color: #ffb3b3;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Fallback Error UI -->
+    <div id="error-overlay">
+        <h2>Initialization Failed</h2>
+        <p id="error-message">An unexpected error occurred during setup.</p>
+    </div>
+
+    <!-- Main WebGL render output canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- UI Blocker & Start Instructions -->
+    <div id="blocker">
+        <div id="instructions">
+            <h1>GTA 3D Driving & Exploration</h1>
+            <p>Click anywhere to lock your mouse pointer and start exploring.</p>
+
+            <div class="keys-list">
+                <div class="key-row"><span class="key-badge">W</span> / <span class="key-badge">S</span> : Acceleration / Reverse (Brake)</div>
+                <div class="key-row"><span class="key-badge">A</span> / <span class="key-badge">D</span> : Steer Left / Right</div>
+                <div class="key-row"><span class="key-badge">Space</span> : Jump (Foot) / Handbrake (Vehicle)</div>
+                <div class="key-row"><span class="key-badge">Mouse</span> : Look Around (Yaw / Pitch)</div>
+            </div>
+
+            <div class="mode-legend">
+                <div class="mode-item">
+                    <span class="mode-key">[1]</span> Walk
+                </div>
+                <div class="mode-item">
+                    <span class="mode-key">[2]</span> Drive Car
+                </div>
+                <div class="mode-item">
+                    <span class="mode-key">[3]</span> Ride Bike
+                </div>
+            </div>
+
+            <p style="font-size: 0.85rem; color: #888; margin-top: 20px;">
+                Press <span class="key-badge">Esc</span> to release mouse pointer.
+                Use numbers <span class="mode-key">1</span>, <span class="mode-key">2</span>, <span class="mode-key">3</span> anytime to switch modes!
+            </p>
+        </div>
+    </div>
+
+    <!-- Live Diagnostic HUD overlay -->
+    <div id="hud">
+        <h3>DIAGNOSTICS</h3>
+        <div class="hud-line"><span>MODE:</span> <span id="hud-mode">FOOT</span></div>
+        <div class="hud-line"><span>FPS:</span> <span id="hud-fps" class="hud-val">0</span></div>
+        <div class="hud-line"><span>Position X:</span> <span id="hud-pos-x" class="hud-val">0.00</span></div>
+        <div class="hud-line"><span>Position Y:</span> <span id="hud-pos-y" class="hud-val">0.00</span></div>
+        <div class="hud-line"><span>Position Z:</span> <span id="hud-pos-z" class="hud-val">0.00</span></div>
+        <div class="hud-line"><span>Speed:</span> <span id="hud-speed" class="hud-val">0.00 m/s</span></div>
+        <div class="hud-line"><span>Pointer Lock:</span> <span id="hud-lock" class="hud-val" style="color:#ff4d4d;">UNLOCKED</span></div>
+
+        <!-- Vehicle Physics Diagnostics (Dynamically managed) -->
+        <div id="hud-vehicle-specs">
+            <div class="hud-line"><span>Steer Angle:</span> <span id="hud-steer" class="hud-val">0.0°</span></div>
+            <div class="hud-line"><span>Engine Force:</span> <span id="hud-force" class="hud-val">0.0%</span></div>
+        </div>
+
+        <div class="hud-line" style="margin-top:5px; border-top:1px dashed rgba(255,255,255,0.15); padding-top:5px;">
+            <span>Keys Active:</span> <span id="hud-keys" class="hud-val">-</span>
+        </div>
+    </div>
+
+    <!-- Bottom Control Bar -->
+    <div id="bottom-bar">
+        <span>SWITCH MODE:</span>
+        <div id="btn-foot" class="bottom-mode-btn active">
+            <span class="key-badge">1</span> Walk (Foot)
+        </div>
+        <div id="btn-car" class="bottom-mode-btn">
+            <span class="key-badge">2</span> Drive Car
+        </div>
+        <div id="btn-bike" class="bottom-mode-btn">
+            <span class="key-badge">3</span> Ride Bike
+        </div>
+    </div>
+
+    <!-- First-Person Aim Reticle -->
+    <div id="reticle"></div>
+
+    <!--
+      IMPORTING THREE.JS
+      We use unpkg as our content delivery network to load the library cleanly.
+    -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.152.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // =========================================================================
+        // ERROR HANDLING UTILITY
+        // =========================================================================
+        function showError(message) {
+            const errorOverlay = document.getElementById('error-overlay');
+            const errorMessage = document.getElementById('error-message');
+            if (errorOverlay && errorMessage) {
+                errorMessage.textContent = message;
+                errorOverlay.style.display = 'flex';
+            }
+            console.error("Game Setup Error: ", message);
+        }
+
+        // Check WebGL availability
+        if (!window.WebGLRenderingContext) {
+            showError("Your browser or device does not support WebGL. Please update your browser or GPU drivers.");
+        }
+
+        // =========================================================================
+        // CORE GAME CONFIGURATION & STATES
+        // =========================================================================
+        // Distinguish game control modes
+        const MODES = {
+            FOOT: 'foot',
+            CAR: 'car',
+            BIKE: 'bike'
+        };
+
+        const CONFIG = {
+            // Foot Settings
+            footAcceleration: 35.0,     // Walking speed acceleration
+            footFriction: 8.0,          // Slowdown rate on foot
+            jumpForce: 11.0,            // Upward impulse height
+            eyeHeight: 1.8,             // Camera height off ground on foot
+
+            // Physics Constants
+            gravity: 28.0,              // Universal falling constant
+            mouseSensitivity: 0.0022,   // Camera rotate speed
+            targetFPS: 60,              // Framing throttle cap
+
+            // Car Settings (Heavy, powerful, slower steering)
+            car: {
+                accel: 25.0,            // Engine acceleration force
+                maxSpeed: 40.0,         // Absolute forward terminal velocity
+                friction: 1.5,          // Natural roll resistance
+                brakes: 15.0,           // Braking stopping power
+                steerSpeed: 3.5,        // Turning speed
+                maxSteer: 0.52,         // Max steering wheel angle (approx 30 degrees in radians)
+                reboundSteer: 6.0,      // Rate steering centers when released
+                damping: 2.2            // Side slip friction (drift correction)
+            },
+
+            // Bike Settings (Light, hyper-accelerated, agile tight turning)
+            bike: {
+                accel: 45.0,            // Fast bike engine force
+                maxSpeed: 48.0,         // High top speed
+                friction: 2.0,          // Bike natural roll resistance
+                brakes: 25.0,           // Rapid braking
+                steerSpeed: 5.5,        // Snappy turning speed
+                maxSteer: 0.65,         // Extreme steering angle (approx 37 degrees)
+                reboundSteer: 8.0,      // Centers immediately
+                damping: 4.5            // Less drift, tighter lock-on line
+            }
+        };
+
+        const gameState = {
+            activeMode: MODES.FOOT,
+            isPaused: true,
+
+            // Foot controller coordinates and physics vectors
+            player: {
+                position: new THREE.Vector3(0, 0, 10), // Spawn slightly back
+                velocity: new THREE.Vector3(0, 0, 0),
+                onGround: true,
+                yaw: 0,
+                pitch: 0
+            },
+
+            // Car state tracking
+            car: {
+                position: new THREE.Vector3(-15, 0, -10),
+                velocity: new THREE.Vector3(0, 0, 0),
+                speed: 0,
+                yaw: 0,
+                steerAngle: 0,
+                onGround: true
+            },
+
+            // Bike state tracking
+            bike: {
+                position: new THREE.Vector3(15, 0, -10),
+                velocity: new THREE.Vector3(0, 0, 0),
+                speed: 0,
+                yaw: 0,
+                steerAngle: 0,
+                tiltAngle: 0, // Aesthetic lean on tight turns
+                onGround: true
+            },
+
+            // Shared Keyboard State
+            input: {
+                forward: false,
+                backward: false,
+                left: false,
+                right: false,
+                space: false,
+                activeKeys: new Set()
+            },
+
+            // Global frame ticker throttling
+            timing: {
+                lastTime: performance.now(),
+                fpsInterval: 1000 / CONFIG.targetFPS,
+                fpsLastUpdate: 0,
+                frameCount: 0,
+                fps: 0
+            }
+        };
+
+        // Core WebGL system structures
+        let scene, camera, renderer;
+        let ambientLight, directionalLight;
+
+        // 3D visual geometry references for vehicles
+        let carGroup, bikeGroup;
+
+        // Wheel mesh array to animate roll and steering visual feedback
+        let carFrontLeftWheel, carFrontRightWheel;
+        let carRearLeftWheel, carRearRightWheel;
+        let bikeFrontWheel, bikeRearWheel;
+        let bikeHandlebars; // Animates handlebar rotation!
+
+        // Environment list
+        let obstacles = [];
+
+        // =========================================================================
+        // 1. ENGINE & RENDER CONFIGURATION
+        // =========================================================================
+        function initEngine() {
+            try {
+                const canvas = document.getElementById('game-canvas');
+                if (!canvas) throw new Error("WebGL canvas not found.");
+
+                // Configure Scene
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x11131a);
+                scene.fog = new THREE.FogExp2(0x11131a, 0.012); // Fog handles beautiful depth spacing
+
+                // Configure Perspective Camera
+                const aspect = window.innerWidth / window.innerHeight;
+                camera = new THREE.PerspectiveCamera(70, aspect, 0.1, 1000);
+                camera.position.set(0, CONFIG.eyeHeight, gameState.player.position.z);
+
+                // Configure Renderer with optimizations
+                renderer = new THREE.WebGLRenderer({
+                    canvas: canvas,
+                    antialias: true,
+                    powerPreference: "high-performance"
+                });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Dynamic scaling
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                window.addEventListener('resize', onWindowResize, false);
+                console.log("Core Three.js engine configured.");
+            } catch (error) {
+                showError("Engine setup crash: " + error.message);
+                throw error;
+            }
+        }
+
+        // Adjust dimensions dynamically on resize
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // =========================================================================
+        // 2. LIGHTING CONFIGURATION
+        // =========================================================================
+        function initLighting() {
+            // General Soft Ambient Fill Light
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+            scene.add(ambientLight);
+
+            // Dynamic Directional Sun Light casting soft shadows
+            directionalLight = new THREE.DirectionalLight(0xfff8ee, 1.0);
+            directionalLight.position.set(60, 120, 40);
+            directionalLight.castShadow = true;
+
+            // Map shadow qualities
+            directionalLight.shadow.mapSize.width = 1024;
+            directionalLight.shadow.mapSize.height = 1024;
+            directionalLight.shadow.camera.near = 0.5;
+            directionalLight.shadow.camera.far = 300;
+
+            const d = 80;
+            directionalLight.shadow.camera.left = -d;
+            directionalLight.shadow.camera.right = d;
+            directionalLight.shadow.camera.top = d;
+            directionalLight.shadow.camera.bottom = -d;
+
+            scene.add(directionalLight);
+
+            // Dynamic soft skies and ground hemisphere bounce lighting
+            const hemi = new THREE.HemisphereLight(0x73a2ff, 0x473926, 0.45);
+            scene.add(hemi);
+
+            console.log("Directional & ambient bounce light configured.");
+        }
+
+        // =========================================================================
+        // 3. ENVIRONMENT GENERATION
+        // =========================================================================
+        function initEnvironment() {
+            const size = 500;
+
+            // Ground Flat plane
+            const groundGeo = new THREE.PlaneGeometry(size, size);
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: 0x1d212a,
+                roughness: 0.8,
+                metalness: 0.15
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Large wire grid helper to give depth feedback while speeding across plane
+            const grid = new THREE.GridHelper(size, 200, 0x00ffcc, 0x333b4d);
+            grid.position.y = 0.01;
+            scene.add(grid);
+
+            // Generate some random neon 3D obstacles for references
+            const obsColors = [0xff4b5c, 0x05c46b, 0x00d2d3, 0xffa801, 0x5f27cd];
+            const sizeGuides = [2, 4, 6, 8];
+
+            for (let i = 0; i < 40; i++) {
+                const w = sizeGuides[Math.floor(Math.random() * sizeGuides.length)];
+                const h = w * (1 + Math.random() * 2.5);
+                const d = w;
+
+                const geo = new THREE.BoxGeometry(w, h, d);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: obsColors[Math.floor(Math.random() * obsColors.length)],
+                    roughness: 0.4,
+                    metalness: 0.2
+                });
+
+                const obs = new THREE.Mesh(geo, mat);
+
+                let x = (Math.random() - 0.5) * (size - 40);
+                let z = (Math.random() - 0.5) * (size - 40);
+
+                // Clear initial spawns space (around X:-20 to 20, Z:-20 to 20)
+                if (Math.abs(x) < 25) x += 30 * Math.sign(x || 1);
+                if (Math.abs(z) < 25) z += 30 * Math.sign(z || 1);
+
+                obs.position.set(x, h/2, z);
+                obs.castShadow = true;
+                obs.receiveShadow = true;
+
+                scene.add(obs);
+                obstacles.push(obs);
+            }
+
+            console.log("Environment grid and reference obstacles generated.");
+        }
+
+        // =========================================================================
+        // 4. VEHICLES CONSTRUCTION (SIMPLE MESHES WITH ROTATING PARTS)
+        // =========================================================================
+
+        // Helper to generate a simple cylinder wheel
+        function createWheelMesh(color = 0x222222) {
+            const wheelGeo = new THREE.CylinderGeometry(0.7, 0.7, 0.6, 16);
+            // Rotate the wheel cylinders sideways so flat ends face left/right
+            wheelGeo.rotateZ(Math.PI / 2);
+
+            const wheelMat = new THREE.MeshStandardMaterial({
+                color: color,
+                roughness: 0.9,
+                metalness: 0.1
+            });
+
+            // Add a visual hubcap indicator line so we can see the wheels spin/roll!
+            const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+
+            const spokeGeo = new THREE.BoxGeometry(0.15, 1.4, 0.75);
+            const spokeMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8, roughness: 0.2 });
+            const spoke = new THREE.Mesh(spokeGeo, spokeMat);
+            wheel.add(spoke);
+
+            wheel.castShadow = true;
+            return wheel;
+        }
+
+        function createCar() {
+            // Group acts as our local transform coordination space
+            carGroup = new THREE.Group();
+            carGroup.position.copy(gameState.car.position);
+
+            // 1. MAIN CAR CHASSIS BODY (Red Sports Box)
+            const bodyGeo = new THREE.BoxGeometry(2.4, 1.0, 4.6);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff3b30, roughness: 0.2, metalness: 0.8 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.8;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            carGroup.add(body);
+
+            // 2. CABIN GLASS/ROOF (Sleek Cabin structure)
+            const cabinGeo = new THREE.BoxGeometry(2.0, 0.8, 2.4);
+            const cabinMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.1, metalness: 0.9 });
+            const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+            cabin.position.set(0, 1.6, -0.2);
+            cabin.castShadow = true;
+            carGroup.add(cabin);
+
+            // 3. WHEELS MOUNTING (4 wheels)
+            // Left Front, Right Front, Left Rear, Right Rear
+            // Front wheels will rotate when steering and spin when rolling. Rear wheels only spin.
+            carFrontLeftWheel = createWheelMesh();
+            carFrontRightWheel = createWheelMesh();
+            carRearLeftWheel = createWheelMesh();
+            carRearRightWheel = createWheelMesh();
+
+            // Offset positions relative to car chassis center
+            carFrontLeftWheel.position.set(-1.3, 0.7, -1.6);
+            carFrontRightWheel.position.set(1.3, 0.7, -1.6);
+            carRearLeftWheel.position.set(-1.3, 0.7, 1.6);
+            carRearRightWheel.position.set(1.3, 0.7, 1.6);
+
+            carGroup.add(carFrontLeftWheel);
+            carGroup.add(carFrontRightWheel);
+            carGroup.add(carRearLeftWheel);
+            carGroup.add(carRearRightWheel);
+
+            // 4. TAILLIGHTS AND HEADLIGHTS
+            const headGeo = new THREE.BoxGeometry(0.4, 0.2, 0.1);
+            const headMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const headlightL = new THREE.Mesh(headGeo, headMat);
+            headlightL.position.set(-0.8, 0.7, -2.31);
+            const headlightR = headlightL.clone();
+            headlightR.position.x = 0.8;
+            carGroup.add(headlightL);
+            carGroup.add(headlightR);
+
+            const tailMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+            const taillightL = new THREE.Mesh(headGeo, tailMat);
+            taillightL.position.set(-0.8, 0.7, 2.31);
+            const taillightR = taillightL.clone();
+            taillightR.position.x = 0.8;
+            carGroup.add(taillightL);
+            carGroup.add(taillightR);
+
+            scene.add(carGroup);
+            console.log("Modular 3D Car mesh created.");
+        }
+
+        function createBike() {
+            // Group coordinates
+            bikeGroup = new THREE.Group();
+            bikeGroup.position.copy(gameState.bike.position);
+
+            // 1. BIKE FRAME (Green Sports Bike)
+            const frameGeo = new THREE.BoxGeometry(0.4, 0.9, 2.4);
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x4cd964, roughness: 0.3, metalness: 0.7 });
+            const frame = new THREE.Mesh(frameGeo, frameMat);
+            frame.position.y = 1.0;
+            frame.castShadow = true;
+            bikeGroup.add(frame);
+
+            // Bike engine core (metal block underneath)
+            const engGeo = new THREE.BoxGeometry(0.5, 0.5, 0.8);
+            const engMat = new THREE.MeshStandardMaterial({ color: 0x555555, metalness: 0.9, roughness: 0.4 });
+            const engineBlock = new THREE.Mesh(engGeo, engMat);
+            engineBlock.position.set(0, 0.6, 0.1);
+            engineBlock.castShadow = true;
+            bikeGroup.add(engineBlock);
+
+            // Rider seat block
+            const seatGeo = new THREE.BoxGeometry(0.35, 0.15, 0.8);
+            const seatMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+            const seat = new THREE.Mesh(seatGeo, seatMat);
+            seat.position.set(0, 1.25, 0.3);
+            bikeGroup.add(seat);
+
+            // 2. BIKE HANDLEBARS AND FRONT FORK (Steerable front column)
+            // Place fork and front wheel in a group to allow them to rotate together!
+            bikeHandlebars = new THREE.Group();
+            bikeHandlebars.position.set(0, 1.1, -0.9); // Pivot point at front neck
+
+            // Fork pipes extending down
+            const forkGeo = new THREE.CylinderGeometry(0.08, 0.08, 1.4, 8);
+            const forkMat = new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 0.8 });
+            const forkL = new THREE.Mesh(forkGeo, forkMat);
+            forkL.position.set(-0.25, -0.4, 0);
+            forkL.rotation.x = 0.15; // angled fork
+            const forkR = forkL.clone();
+            forkR.position.x = 0.25;
+            bikeHandlebars.add(forkL);
+            bikeHandlebars.add(forkR);
+
+            // Horizontal crossbar handlebar
+            const handleBarGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.2, 8);
+            handleBarGeo.rotateZ(Math.PI / 2);
+            const bar = new THREE.Mesh(handleBarGeo, forkMat);
+            bar.position.set(0, 0.4, 0);
+            bikeHandlebars.add(bar);
+
+            // Add front wheel to the handlebars pivot group at offset
+            bikeFrontWheel = createWheelMesh(0x111111);
+            // Wheel is placed at the bottom of steer fork column relative to pivot
+            bikeFrontWheel.position.set(0, -1.0, 0.1);
+            bikeHandlebars.add(bikeFrontWheel);
+
+            bikeGroup.add(bikeHandlebars);
+
+            // 3. REAR WHEEL (Standard spin, aligned centered back)
+            bikeRearWheel = createWheelMesh(0x111111);
+            bikeRearWheel.position.set(0, 0.7, 1.1);
+            bikeGroup.add(bikeRearWheel);
+
+            scene.add(bikeGroup);
+            console.log("Modular 3D Sports Bike mesh created.");
+        }
+
+        // =========================================================================
+        // 5. INPUT REGISTRATION SYSTEM & MODE SWITCHING
+        // =========================================================================
+        const blocker = document.getElementById('blocker');
+
+        function initControls() {
+            // Pointer lock activation click
+            blocker.addEventListener('click', () => {
+                document.body.requestPointerLock();
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                const hudLock = document.getElementById('hud-lock');
+                if (document.pointerLockElement === document.body) {
+                    blocker.style.display = 'none';
+                    gameState.isPaused = false;
+                    hudLock.textContent = "LOCKED";
+                    hudLock.style.color = "#00ff66";
+                } else {
+                    blocker.style.display = 'flex';
+                    gameState.isPaused = true;
+                    hudLock.textContent = "UNLOCKED";
+                    hudLock.style.color = "#ff4d4d";
+                }
+            });
+
+            // Capture mouse looking displacement
+            document.addEventListener('mousemove', onMouseMove, false);
+
+            // Keyboard listeners
+            window.addEventListener('keydown', onKeyDown, false);
+            window.addEventListener('keyup', onKeyUp, false);
+
+            console.log("Controls and Keyboard listeners initialized.");
+        }
+
+        function onMouseMove(event) {
+            if (gameState.isPaused) return;
+
+            const movementX = event.movementX || 0;
+            const movementY = event.movementY || 0;
+
+            if (gameState.activeMode === MODES.FOOT) {
+                // Foot look uses traditional first person yaw/pitch calculation
+                gameState.player.yaw -= movementX * CONFIG.mouseSensitivity;
+                gameState.player.pitch -= movementY * CONFIG.mouseSensitivity;
+
+                // Clamp pitch vertical boundaries to prevent flipping upside down
+                const maxPitch = Math.PI / 2 - 0.05;
+                gameState.player.pitch = Math.max(-maxPitch, Math.min(maxPitch, gameState.player.pitch));
+
+                camera.rotation.set(0, 0, 0);
+                camera.rotation.order = 'YXZ';
+                camera.rotation.y = gameState.player.yaw;
+                camera.rotation.x = gameState.player.pitch;
+            } else {
+                // Vehicle look: mouse horizontal offset can rotate looking orientation around the vehicle!
+                // We add it to the walk coordinate state temporarily so the player can scan while driving!
+                gameState.player.yaw -= movementX * CONFIG.mouseSensitivity;
+                gameState.player.pitch -= movementY * CONFIG.mouseSensitivity;
+
+                const maxPitch = Math.PI / 3; // flatter look boundary for third person
+                gameState.player.pitch = Math.max(-0.1, Math.min(maxPitch, gameState.player.pitch));
+            }
+        }
+
+        function onKeyDown(event) {
+            const key = event.code;
+            gameState.input.activeKeys.add(event.key.toUpperCase());
+
+            switch (key) {
+                case 'KeyW':
+                case 'ArrowUp':
+                    gameState.input.forward = true;
+                    break;
+                case 'KeyS':
+                case 'ArrowDown':
+                    gameState.input.backward = true;
+                    break;
+                case 'KeyA':
+                case 'ArrowLeft':
+                    gameState.input.left = true;
+                    break;
+                case 'KeyD':
+                case 'ArrowRight':
+                    gameState.input.right = true;
+                    break;
+                case 'Space':
+                    gameState.input.space = true;
+                    break;
+
+                // Mode hotkeys trigger
+                case 'Digit1':
+                case 'KeyF':
+                    setGameMode(MODES.FOOT);
+                    break;
+                case 'Digit2':
+                case 'KeyC':
+                    setGameMode(MODES.CAR);
+                    break;
+                case 'Digit3':
+                case 'KeyB':
+                    setGameMode(MODES.BIKE);
+                    break;
+            }
+            updateHUDKeys();
+        }
+
+        function onKeyUp(event) {
+            const key = event.code;
+            gameState.input.activeKeys.delete(event.key.toUpperCase());
+
+            switch (key) {
+                case 'KeyW':
+                case 'ArrowUp':
+                    gameState.input.forward = false;
+                    break;
+                case 'KeyS':
+                case 'ArrowDown':
+                    gameState.input.backward = false;
+                    break;
+                case 'KeyA':
+                case 'ArrowLeft':
+                    gameState.input.left = false;
+                    break;
+                case 'KeyD':
+                case 'ArrowRight':
+                    gameState.input.right = false;
+                    break;
+                case 'Space':
+                    gameState.input.space = false;
+                    break;
+            }
+            updateHUDKeys();
+        }
+
+        function updateHUDKeys() {
+            const el = document.getElementById('hud-keys');
+            if (el) {
+                if (gameState.input.activeKeys.size === 0) {
+                    el.textContent = "-";
+                } else {
+                    el.textContent = Array.from(gameState.input.activeKeys).join(' ');
+                }
+            }
+        }
+
+        // Handles switching states and updating CSS visual modes
+        function setGameMode(newMode) {
+            if (gameState.activeMode === newMode) return;
+
+            console.log(`Switching mode: ${gameState.activeMode.toUpperCase()} -> ${newMode.toUpperCase()}`);
+
+            // Cache starting position of current mode to transfer logically
+            let spawnPosition = new THREE.Vector3();
+            if (gameState.activeMode === MODES.FOOT) {
+                spawnPosition.copy(gameState.player.position);
+            } else if (gameState.activeMode === MODES.CAR) {
+                spawnPosition.copy(gameState.car.position);
+            } else if (gameState.activeMode === MODES.BIKE) {
+                spawnPosition.copy(gameState.bike.position);
+            }
+
+            // Execute transfers
+            if (newMode === MODES.FOOT) {
+                // If exiting vehicle, spawn character slightly to the side to avoid mesh overlapping
+                gameState.player.position.copy(spawnPosition).add(new THREE.Vector3(2.5, 0.0, 1));
+                gameState.player.velocity.set(0, 0, 0);
+                gameState.player.onGround = true;
+
+                // Hide reticle is not needed; let's keep reticle showing in foot mode
+                document.getElementById('reticle').style.opacity = "1";
+                document.getElementById('hud-vehicle-specs').style.display = "none";
+            }
+            else if (newMode === MODES.CAR) {
+                // Enter car: Teleport car to where player is walking, or make player hop in car
+                // If far away, pull car to player for easy instant testing setup!
+                if (gameState.player.position.distanceTo(gameState.car.position) > 25) {
+                    gameState.car.position.copy(gameState.player.position);
+                    gameState.car.yaw = gameState.player.yaw; // Orient car to matches player's facing direction
+                }
+                gameState.car.velocity.set(0,0,0);
+                gameState.car.speed = 0;
+                gameState.car.steerAngle = 0;
+
+                document.getElementById('reticle').style.opacity = "0"; // Hide crosshair in driving view
+                document.getElementById('hud-vehicle-specs').style.display = "block";
+            }
+            else if (newMode === MODES.BIKE) {
+                // Enter bike: Pull bike close for seamless testing flow
+                if (gameState.player.position.distanceTo(gameState.bike.position) > 25) {
+                    gameState.bike.position.copy(gameState.player.position);
+                    gameState.bike.yaw = gameState.player.yaw;
+                }
+                gameState.bike.velocity.set(0,0,0);
+                gameState.bike.speed = 0;
+                gameState.bike.steerAngle = 0;
+                gameState.bike.tiltAngle = 0;
+
+                document.getElementById('reticle').style.opacity = "0";
+                document.getElementById('hud-vehicle-specs').style.display = "block";
+            }
+
+            gameState.activeMode = newMode;
+
+            // Sync visual button active status in HTML bottom HUD
+            document.querySelectorAll('.bottom-mode-btn').forEach(btn => btn.classList.remove('active'));
+            if (newMode === MODES.FOOT) {
+                document.getElementById('btn-foot').classList.add('active');
+                document.getElementById('hud-mode').textContent = "WALKING";
+                document.getElementById('hud-mode').style.color = "#00e5ff";
+            } else if (newMode === MODES.CAR) {
+                document.getElementById('btn-car').classList.add('active');
+                document.getElementById('hud-mode').textContent = "CAR (RED SPORTS)";
+                document.getElementById('hud-mode').style.color = "#ff3b30";
+            } else if (newMode === MODES.BIKE) {
+                document.getElementById('btn-bike').classList.add('active');
+                document.getElementById('hud-mode').textContent = "BIKE (GREEN AGILITY)";
+                document.getElementById('hud-mode').style.color = "#4cd964";
+            }
+        }
+
+        // =========================================================================
+        // 6. PHYSICS EQUATIONS & MOVEMENT INTEGRATION
+        // =========================================================================
+
+        // --- A. WALKING PHYSICS ---
+        function updateFootPhysics(deltaTime) {
+            const player = gameState.player;
+            const input = gameState.input;
+
+            // Apply friction/decay to horizontal speeds
+            const dampingFactor = Math.exp(-CONFIG.footFriction * deltaTime);
+            player.velocity.x *= dampingFactor;
+            player.velocity.z *= dampingFactor;
+
+            // Gravity decay
+            player.velocity.y -= CONFIG.gravity * deltaTime;
+
+            // Determine local movement intent vector based on inputs
+            const moveIntent = new THREE.Vector3();
+            if (input.forward) moveIntent.z -= 1.0;
+            if (input.backward) moveIntent.z += 1.0;
+            if (input.left) moveIntent.x -= 1.0;
+            if (input.right) moveIntent.x += 1.0;
+
+            moveIntent.normalize();
+
+            // Rotate intention vector to match current camera yaw facing direction
+            moveIntent.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+
+            // Accelerate velocities
+            player.velocity.x += moveIntent.x * CONFIG.footAcceleration * deltaTime;
+            player.velocity.z += moveIntent.z * CONFIG.footAcceleration * deltaTime;
+
+            // Displacement update
+            player.position.addScaledVector(player.velocity, deltaTime);
+
+            // Ground floor boundary collision
+            if (player.position.y <= 0) {
+                player.position.y = 0;
+                player.velocity.y = 0;
+                player.onGround = true;
+            }
+
+            // Jump handling
+            if (input.space && player.onGround) {
+                player.velocity.y = CONFIG.jumpForce;
+                player.onGround = false;
+            }
+
+            // Camera aligns perfectly in First-Person eye height on walking
+            camera.position.copy(player.position);
+            camera.position.y += CONFIG.eyeHeight;
+        }
+
+        // --- B. CAR DRIVING PHYSICS ---
+        function updateCarPhysics(deltaTime) {
+            const car = gameState.car;
+            const input = gameState.input;
+            const spec = CONFIG.car;
+
+            // Steering calculations (Yaw orientation shifts)
+            if (input.left) {
+                car.steerAngle += spec.steerSpeed * deltaTime;
+                if (car.steerAngle > spec.maxSteer) car.steerAngle = spec.maxSteer;
+            } else if (input.right) {
+                car.steerAngle -= spec.steerSpeed * deltaTime;
+                if (car.steerAngle < -spec.maxSteer) car.steerAngle = -spec.maxSteer;
+            } else {
+                // Rebound steering back to zero when keys are released
+                if (car.steerAngle > 0) {
+                    car.steerAngle = Math.max(0, car.steerAngle - spec.reboundSteer * deltaTime);
+                } else if (car.steerAngle < 0) {
+                    car.steerAngle = Math.min(0, car.steerAngle + spec.reboundSteer * deltaTime);
+                }
+            }
+
+            // Engine force integration
+            let forcePercent = 0.0;
+            if (input.forward) {
+                car.speed += spec.accel * deltaTime;
+                if (car.speed > spec.maxSpeed) car.speed = spec.maxSpeed;
+                forcePercent = (car.speed / spec.maxSpeed) * 100;
+            } else if (input.backward) {
+                // Acts as brake if traveling forward, or reverse if stopped
+                if (car.speed > 0.5) {
+                    car.speed -= spec.brakes * deltaTime; // Strong brake force
+                } else {
+                    car.speed -= (spec.accel * 0.5) * deltaTime; // Slower reverse accel
+                    if (car.speed < -spec.maxSpeed * 0.4) car.speed = -spec.maxSpeed * 0.4;
+                }
+                forcePercent = (car.speed / spec.maxSpeed) * 100;
+            } else {
+                // Apply standard rolling drag friction resistance
+                if (car.speed > 0) {
+                    car.speed = Math.max(0, car.speed - spec.friction * deltaTime);
+                } else if (car.speed < 0) {
+                    car.speed = Math.min(0, car.speed + spec.friction * deltaTime);
+                }
+            }
+
+            // Handbrake slide (Space bar)
+            if (input.space) {
+                if (car.speed > 0) car.speed = Math.max(0, car.speed - spec.brakes * 1.8 * deltaTime);
+                else if (car.speed < 0) car.speed = Math.min(0, car.speed + spec.brakes * 1.8 * deltaTime);
+            }
+
+            // Standard Ackermann direction heading changes based on steering and speed
+            // Speed affects steering circle scaling (turns sharper at moderate speed, slides out at high)
+            const turningRadiusFactor = car.speed * deltaTime;
+            car.yaw += car.steerAngle * turningRadiusFactor * 0.15;
+
+            // Generate velocity heading vectors
+            const forwardVector = new THREE.Vector3(0, 0, -1);
+            forwardVector.applyAxisAngle(new THREE.Vector3(0, 1, 0), car.yaw);
+
+            // Update positions
+            car.velocity.copy(forwardVector).multiplyScalar(car.speed);
+            car.position.addScaledVector(car.velocity, deltaTime);
+
+            // Ground boundary
+            if (car.position.y < 0) car.position.y = 0;
+
+            // Update visual car mesh group translations
+            carGroup.position.copy(car.position);
+            carGroup.rotation.y = car.yaw;
+
+            // ANIMATE WHEELS ROLLING & STEERING
+            // Spin speed matches speed distance
+            const spinAmount = (car.speed * deltaTime) / 0.7; // angle = arc distance / radius
+            carFrontLeftWheel.rotation.x -= spinAmount;
+            carFrontRightWheel.rotation.x -= spinAmount;
+            carRearLeftWheel.rotation.x -= spinAmount;
+            carRearRightWheel.rotation.x -= spinAmount;
+
+            // Pivot front wheels visually around Y-axis to match current steerAngle
+            carFrontLeftWheel.rotation.y = car.steerAngle;
+            carFrontRightWheel.rotation.y = car.steerAngle;
+
+            // Diagnostics values
+            document.getElementById('hud-steer').textContent = (car.steerAngle * (180 / Math.PI)).toFixed(1) + "°";
+            document.getElementById('hud-force').textContent = forcePercent.toFixed(0) + "%";
+        }
+
+        // --- C. BIKE DRIVING PHYSICS ---
+        function updateBikePhysics(deltaTime) {
+            const bike = gameState.bike;
+            const input = gameState.input;
+            const spec = CONFIG.bike;
+
+            // Steering integration (snappier response)
+            if (input.left) {
+                bike.steerAngle += spec.steerSpeed * deltaTime;
+                if (bike.steerAngle > spec.maxSteer) bike.steerAngle = spec.maxSteer;
+                // Tilt bike into turn beautifully
+                bike.tiltAngle = THREE.MathUtils.lerp(bike.tiltAngle, 0.45, 5.0 * deltaTime);
+            } else if (input.right) {
+                bike.steerAngle -= spec.steerSpeed * deltaTime;
+                if (bike.steerAngle < -spec.maxSteer) bike.steerAngle = -spec.maxSteer;
+                bike.tiltAngle = THREE.MathUtils.lerp(bike.tiltAngle, -0.45, 5.0 * deltaTime);
+            } else {
+                if (bike.steerAngle > 0) {
+                    bike.steerAngle = Math.max(0, bike.steerAngle - spec.reboundSteer * deltaTime);
+                } else if (bike.steerAngle < 0) {
+                    bike.steerAngle = Math.min(0, bike.steerAngle + spec.reboundSteer * deltaTime);
+                }
+                bike.tiltAngle = THREE.MathUtils.lerp(bike.tiltAngle, 0.0, 6.0 * deltaTime);
+            }
+
+            // Acceleration mechanics
+            let forcePercent = 0.0;
+            if (input.forward) {
+                bike.speed += spec.accel * deltaTime;
+                if (bike.speed > spec.maxSpeed) bike.speed = spec.maxSpeed;
+                forcePercent = (bike.speed / spec.maxSpeed) * 100;
+            } else if (input.backward) {
+                if (bike.speed > 0.5) {
+                    bike.speed -= spec.brakes * deltaTime;
+                } else {
+                    bike.speed -= (spec.accel * 0.4) * deltaTime;
+                    if (bike.speed < -spec.maxSpeed * 0.3) bike.speed = -spec.maxSpeed * 0.3;
+                }
+                forcePercent = (bike.speed / spec.maxSpeed) * 100;
+            } else {
+                if (bike.speed > 0) {
+                    bike.speed = Math.max(0, bike.speed - spec.friction * deltaTime);
+                } else if (bike.speed < 0) {
+                    bike.speed = Math.min(0, bike.speed + spec.friction * deltaTime);
+                }
+            }
+
+            // Bike handbrake stop
+            if (input.space) {
+                if (bike.speed > 0) bike.speed = Math.max(0, bike.speed - spec.brakes * 1.5 * deltaTime);
+                else if (bike.speed < 0) bike.speed = Math.min(0, bike.speed + spec.brakes * 1.5 * deltaTime);
+            }
+
+            // Agile turning yaw shifts
+            const turnFactor = bike.speed * deltaTime;
+            bike.yaw += bike.steerAngle * turnFactor * 0.28; // much tighter radius
+
+            // Travel velocity vectors
+            const fwd = new THREE.Vector3(0, 0, -1);
+            fwd.applyAxisAngle(new THREE.Vector3(0, 1, 0), bike.yaw);
+
+            bike.velocity.copy(fwd).multiplyScalar(bike.speed);
+            bike.position.addScaledVector(bike.velocity, deltaTime);
+
+            if (bike.position.y < 0) bike.position.y = 0;
+
+            // Mesh coordinates updates (including tilt lean!)
+            bikeGroup.position.copy(bike.position);
+
+            // Clear existing rotation, order is crucial: Roll (Z-tilt) applied inside the local heading frame
+            bikeGroup.rotation.set(0, 0, 0);
+            bikeGroup.rotation.y = bike.yaw;
+            bikeGroup.rotation.z = bike.tiltAngle; // tilt lean side-to-side on turns
+
+            // ANIMATE WHEELS AND HANDLEBARS SPIN
+            const spin = (bike.speed * deltaTime) / 0.7;
+            bikeFrontWheel.rotation.x -= spin;
+            bikeRearWheel.rotation.x -= spin;
+
+            // Turn steering handlebars column to match steer angle
+            bikeHandlebars.rotation.y = bike.steerAngle;
+
+            // Sync Diagnostics info
+            document.getElementById('hud-steer').textContent = (bike.steerAngle * (180 / Math.PI)).toFixed(1) + "°";
+            document.getElementById('hud-force').textContent = forcePercent.toFixed(0) + "%";
+        }
+
+        // --- D. THIRD-PERSON SMOOTH FOLLOW CAMERA ---
+        // Dynamically follows the active vehicle with organic delay smoothing (LERP)
+        function updateFollowCamera(targetPosition, targetYaw, deltaTime) {
+            // Camera position offsets behind and above the vehicle
+            // Z defines distance back, Y defines altitude height
+            const heightOffset = 4.2;
+            const distanceOffset = 8.5;
+
+            // Target relative offset vector based on vehicle's direction
+            const backDir = new THREE.Vector3(0, 0, 1);
+
+            // Use player's mouse yaw offset to orbit around vehicle!
+            // This enables full free looking around while driving!
+            const cameraYawAngle = targetYaw + gameState.player.yaw;
+            backDir.applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraYawAngle);
+
+            const targetCamPos = new THREE.Vector3()
+                .copy(targetPosition)
+                .addScaledVector(backDir, distanceOffset);
+
+            // Lift the camera upward
+            targetCamPos.y += heightOffset;
+
+            // Interpolate camera smoothly from current coordinates to target coordinates (Slerp/Lerp)
+            // Higher coefficients = stiffer tighter camera, lower = floating cinematic delay
+            const lerpCoeff = 8.0 * deltaTime;
+            camera.position.lerp(targetCamPos, Math.min(lerpCoeff, 1.0));
+
+            // Camera looks slightly in front of the vehicle center to frame the horizon elegantly
+            const lookTarget = new THREE.Vector3().copy(targetPosition);
+            lookTarget.y += 1.2; // height elevation look offset
+
+            // Apply horizontal offset look matching movement direction slightly
+            const forwardLook = new THREE.Vector3(0, 0, -2.5);
+            forwardLook.applyAxisAngle(new THREE.Vector3(0, 1, 0), targetYaw);
+            lookTarget.add(forwardLook);
+
+            camera.lookAt(lookTarget);
+        }
+
+        // =========================================================================
+        // 7. STABLE GAME LOOP & PERFORMANCE TRACKER
+        // =========================================================================
+        function gameLoop() {
+            // Keep looping
+            requestAnimationFrame(gameLoop);
+
+            const currentTime = performance.now();
+            let elapsed = currentTime - gameState.timing.lastTime;
+
+            // Avoid physics glitches when tab focus shifts
+            if (elapsed > 100) elapsed = 100;
+            gameState.timing.lastTime = currentTime;
+
+            const deltaTime = elapsed / 1000;
+
+            // 1. PROCESS VEHICLES/FOOT PHYSICS ACCORDING TO MODE
+            if (!gameState.isPaused) {
+                if (gameState.activeMode === MODES.FOOT) {
+                    updateFootPhysics(deltaTime);
+                }
+                else if (gameState.activeMode === MODES.CAR) {
+                    updateCarPhysics(deltaTime);
+                    updateFollowCamera(gameState.car.position, gameState.car.yaw, deltaTime);
+                }
+                else if (gameState.activeMode === MODES.BIKE) {
+                    updateBikePhysics(deltaTime);
+                    updateFollowCamera(gameState.bike.position, gameState.bike.yaw, deltaTime);
+                }
+            }
+
+            // 2. RENDER THE SCENE
+            renderer.render(scene, camera);
+
+            // 3. REFLEX PERFORMANCE METRICS in HUD
+            trackPerformance(currentTime);
+        }
+
+        function trackPerformance(currentTime) {
+            gameState.timing.frameCount++;
+
+            // Update stats every 1 second
+            if (currentTime >= gameState.timing.fpsLastUpdate + 1000) {
+                gameState.timing.fps = Math.round(
+                    (gameState.timing.frameCount * 1000) / (currentTime - gameState.timing.fpsLastUpdate)
+                );
+                gameState.timing.frameCount = 0;
+                gameState.timing.fpsLastUpdate = currentTime;
+
+                const fpsEl = document.getElementById('hud-fps');
+                fpsEl.textContent = gameState.timing.fps;
+                if (gameState.timing.fps < 45) {
+                    fpsEl.style.color = "#ff4d4d";
+                } else {
+                    fpsEl.style.color = "#00ff66";
+                }
+            }
+
+            // Sync real-time statistics
+            let currentPos, speedValue;
+            if (gameState.activeMode === MODES.FOOT) {
+                currentPos = gameState.player.position;
+                const v = gameState.player.velocity;
+                speedValue = Math.sqrt(v.x * v.x + v.z * v.z);
+            } else if (gameState.activeMode === MODES.CAR) {
+                currentPos = gameState.car.position;
+                speedValue = Math.abs(gameState.car.speed);
+            } else {
+                currentPos = gameState.bike.position;
+                speedValue = Math.abs(gameState.bike.speed);
+            }
+
+            document.getElementById('hud-pos-x').textContent = currentPos.x.toFixed(2);
+            document.getElementById('hud-pos-y').textContent = currentPos.y.toFixed(2);
+            document.getElementById('hud-pos-z').textContent = currentPos.z.toFixed(2);
+            document.getElementById('hud-speed').textContent = speedValue.toFixed(2) + " m/s (" + (speedValue * 3.6).toFixed(0) + " km/h)";
+        }
+
+        // =========================================================================
+        // CORE INITIALIZATION BOOTSTRAP
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                initEngine();
+                initLighting();
+                initEnvironment();
+
+                // Construct vehicles
+                createCar();
+                createBike();
+
+                initControls();
+
+                // Establish initial default state layouts
+                document.getElementById('hud-vehicle-specs').style.display = "none";
+
+                // Start game rendering loop
+                gameLoop();
+
+                console.log("3D driving sandbox ready and awaiting click engagement!");
+            } catch (err) {
+                showError("Initialization crashed during startup: " + err.message);
+            }
+        });
+    </script>
+</body>
+</html>
