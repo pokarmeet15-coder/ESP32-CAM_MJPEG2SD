@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D GTA-Inspired Three.js Starter Template</title>
+    <style>
+        /* Reset default browser styles to make the game full screen */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* Hide scrollbars to maintain immersion */
+            background-color: #111;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none; /* Disable text highlight during gameplay */
+        }
+
+        /* The 3D canvas container */
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* Instructions overlay before pointer lock is active */
+        #blocker {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: #fff;
+            text-align: center;
+            z-index: 10;
+            transition: background-color 0.3s ease;
+            cursor: pointer;
+        }
+
+        #instructions {
+            padding: 20px;
+            border: 2px dashed #00ffff;
+            background-color: rgba(20, 20, 20, 0.85);
+            border-radius: 8px;
+            max-width: 500px;
+        }
+
+        #instructions h1 {
+            font-size: 2.2rem;
+            margin-bottom: 15px;
+            color: #00ffff;
+            text-transform: uppercase;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+
+        #instructions p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .highlight {
+            color: #ff00ff;
+            font-weight: bold;
+        }
+
+        /* Diagnostic / Performance / Controls HUD overlay */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            background-color: rgba(0, 0, 0, 0.75);
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #00ff00;
+            font-size: 0.9rem;
+            pointer-events: none; /* Clicks go through the HUD into the game */
+            z-index: 5;
+            min-width: 280px;
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.2);
+        }
+
+        #hud h3 {
+            margin-bottom: 10px;
+            border-bottom: 1px solid #00ff00;
+            padding-bottom: 5px;
+            text-transform: uppercase;
+            font-size: 1rem;
+        }
+
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        /* Crosshair in the center of the screen */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 2;
+            display: none; /* Visible only when pointer is locked */
+        }
+
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background-color: rgba(0, 255, 255, 0.8);
+        }
+
+        #crosshair::before {
+            top: 4px;
+            left: 0;
+            width: 10px;
+            height: 2px;
+        }
+
+        #crosshair::after {
+            top: 0;
+            left: 4px;
+            width: 2px;
+            height: 10px;
+        }
+    </style>
+
+    <!-- ES6 Module Import Map for local & global dependencies -->
+    <!-- This ensures we use Three.js natively without complex builders or setups -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+            }
+        }
+    </script>
+</head>
+<body>
+    <!-- Blocker Overlay: Prompts player to lock their mouse pointers to initiate gameplay -->
+    <div id="blocker">
+        <div id="instructions">
+            <h1>3D Starter Sandbox</h1>
+            <p>Click anywhere inside this box to play</p>
+            <p>Move: <span class="highlight">W, A, S, D</span></p>
+            <p>Look around: <span class="highlight">MOUSE</span></p>
+            <p>Exit gameplay: <span class="highlight">ESC</span></p>
+        </div>
+    </div>
+
+    <!-- HUD Overlay for game engine diagnostics, framerates, and movement logs -->
+    <div id="hud">
+        <h3>Sandbox Diagnostics</h3>
+        <div class="hud-row"><span>FPS:</span><span id="fps-val">60</span></div>
+        <div class="hud-row"><span>Position X:</span><span id="pos-x">0.00</span></div>
+        <div class="hud-row"><span>Position Z:</span><span id="pos-z">0.00</span></div>
+        <div class="hud-row"><span>Velocity:</span><span id="speed-val">0.00 m/s</span></div>
+        <div class="hud-row"><span>Controls Lock:</span><span id="lock-val" style="color: red;">Inactive</span></div>
+    </div>
+
+    <!-- Gameplay central crosshair -->
+    <div id="crosshair"></div>
+
+    <!-- Game canvas container -->
+    <div id="game-container"></div>
+
+    <script type="module">
+        // Import Three.js module resolved by the import map
+        import * as THREE from 'three';
+
+        // =========================================================================
+        // 1. ENGINE & GRAPHICS INITIALIZATION
+        // =========================================================================
+
+        let scene, camera, renderer, clock;
+        let container = document.getElementById('game-container');
+        let blocker = document.getElementById('blocker');
+        let crosshair = document.getElementById('crosshair');
+
+        // Dynamic diagnostic DOM handles
+        let fpsVal = document.getElementById('fps-val');
+        let posXVal = document.getElementById('pos-x');
+        let posZVal = document.getElementById('pos-z');
+        let speedVal = document.getElementById('speed-val');
+        let lockVal = document.getElementById('lock-val');
+
+        // Setup performance metrics
+        let lastTime = performance.now();
+        let frameCount = 0;
+        let fpsUpdateInterval = 500; // Update HUD FPS every 500ms
+        let lastFpsUpdate = 0;
+
+        function initEngine() {
+            try {
+                console.log("Initializing Three.js graphics engine...");
+
+                // Scene holds all 3D geometries, meshes, and lights
+                scene = new THREE.Scene();
+                // Sky blue / fog-like background color
+                scene.background = new THREE.Color(0x0a0f1d);
+                // Fog helps fade out distant geometry cleanly to avoid sharp rendering pop-ins
+                scene.fog = new THREE.FogExp2(0x0a0f1d, 0.015);
+
+                // Setup Perspective Camera
+                // Parameters: FOV (75), Aspect Ratio, Near plane (0.1), Far plane (1000)
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                // Position player slightly above the ground plane
+                camera.position.set(0, 1.8, 5);
+
+                // WebGL Renderer options optimized for high responsiveness and performance
+                renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                // Limit rendering pixel ratio to maximum of 2 for optimization on 4K / Retina screens
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                // Enable shadow-maps for depth/lighting contrast
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+                // Append the canvas viewport to DOM container
+                container.appendChild(renderer.domElement);
+
+                // Use Clock to track precise frame-to-frame delta times (dt) for framerate independence
+                clock = new THREE.Clock();
+
+                // Window resizing event listener
+                window.addEventListener('resize', onWindowResize);
+                console.log("Three.js engine successfully configured!");
+            } catch (error) {
+                console.error("Initialization Failed: Please ensure your browser supports WebGL.", error);
+                alert("Failed to initialize WebGL graphics engine. Your browser might not support WebGL.");
+            }
+        }
+
+        // Window resize callback keeping camera and rendering coordinates proportional
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // =========================================================================
+        // 2. LIGHTING & ENVIRONMENT DESIGN
+        // =========================================================================
+
+        function createEnvironment() {
+            console.log("Constructing scene environments...");
+
+            // Soft Ambient light avoids dark black pitch shadows
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.35);
+            scene.add(ambientLight);
+
+            // Directional Light simulates a sun casting shadows over the area
+            const sunLight = new THREE.DirectionalLight(0xffffff, 0.9);
+            sunLight.position.set(30, 60, 20);
+            sunLight.castShadow = true;
+            // Optimize shadow map resolution
+            sunLight.shadow.mapSize.width = 1024;
+            sunLight.shadow.mapSize.height = 1024;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 150;
+            // Bound shadow camera limits to frame only visible player surrounding area
+            const d = 40;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+
+            // Draw simple infinite grid styled ground plane
+            const floorGeometry = new THREE.PlaneGeometry(300, 300);
+            // Rotate the plane to orient it horizontally
+            floorGeometry.rotateX(-Math.PI / 2);
+
+            // Grid materials using subtle coloring for high readability of player speed
+            const floorMaterial = new THREE.MeshStandardMaterial({
+                color: 0x1a2130,
+                roughness: 0.8,
+                metalness: 0.2
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Add visual grid overlay to easily read perspective and velocity shifts
+            const gridHelper = new THREE.GridHelper(300, 100, 0x00ffff, 0x223344);
+            gridHelper.position.y = 0.01; // Slightly offset to prevent z-fighting with the floor plane
+            scene.add(gridHelper);
+
+            // Add scattered simple placeholder 3D shapes to explore around
+            const geometryBox = new THREE.BoxGeometry(3, 3, 3);
+            const materialBox = new THREE.MeshStandardMaterial({ color: 0xaa00ff, roughness: 0.4 });
+
+            for (let i = 0; i < 15; i++) {
+                const box = new THREE.Mesh(geometryBox, materialBox);
+                // Distribute boxes randomly over grid coordinates
+                const x = (Math.random() - 0.5) * 100;
+                const z = (Math.random() - 0.5) * 100;
+                const y = 1.5; // Half of box height so it sits exactly on the floor
+
+                box.position.set(x, y, z);
+                box.castShadow = true;
+                box.receiveShadow = true;
+                scene.add(box);
+            }
+
+            // Simple colorful obelisks for direction visual references
+            const coneGeo = new THREE.ConeGeometry(2, 8, 4);
+            const coneMat = new THREE.MeshStandardMaterial({ color: 0x00ff88, flatShading: true });
+            for (let i = 0; i < 8; i++) {
+                const cone = new THREE.Mesh(coneGeo, coneMat);
+                const x = (Math.random() - 0.5) * 120;
+                const z = (Math.random() - 0.5) * 120;
+                cone.position.set(x, 4, z);
+                cone.castShadow = true;
+                scene.add(cone);
+            }
+        }
+
+        // =========================================================================
+        // 3. INPUT HANDLING SYSTEM (KEYBOARD & MOUSE CONTROLS)
+        // =========================================================================
+
+        // Keyboard tracking states
+        const keyboardState = {
+            forward: false,
+            backward: false,
+            left: false,
+            right: false
+        };
+
+        // Camera rotational tracker parameters
+        let pitchAngle = 0; // Vertical look-around (X-rotation)
+        let yawAngle = 0;   // Horizontal look-around (Y-rotation)
+        const mouseSensitivity = 0.0022; // Speed of mouse camera tracking
+
+        // Pointer Lock state helper
+        let isControlsLocked = false;
+
+        function initControls() {
+            // Click blocker overlay to lock screen mouse cursors
+            blocker.addEventListener('click', () => {
+                document.body.requestPointerLock();
+            });
+
+            // Monitor state changes in pointer lock mode
+            document.addEventListener('pointerlockchange', () => {
+                if (document.pointerLockElement === document.body) {
+                    isControlsLocked = true;
+                    blocker.style.display = 'none';
+                    crosshair.style.display = 'block';
+                    lockVal.innerText = 'Active';
+                    lockVal.style.color = '#00ff00';
+                    console.log("Pointer Locked: Player controls active");
+                } else {
+                    isControlsLocked = false;
+                    blocker.style.display = 'flex';
+                    crosshair.style.display = 'none';
+                    lockVal.innerText = 'Inactive';
+                    lockVal.style.color = 'red';
+                    console.log("Pointer Unlocked: Gameplay paused");
+                }
+            });
+
+            // Mouse look movement tracking
+            document.addEventListener('mousemove', (event) => {
+                if (!isControlsLocked) return;
+
+                // Capture horizontal and vertical mouse mouse-deltas
+                const deltaX = event.movementX || 0;
+                const deltaY = event.movementY || 0;
+
+                // Adjust camera orientation angles
+                yawAngle -= deltaX * mouseSensitivity;
+                pitchAngle -= deltaY * mouseSensitivity;
+
+                // PREVENT GIMBAL LOCK: Clamp vertical look to exactly [-85 degrees, +85 degrees]
+                const maxPitch = Math.PI / 2 - 0.087; // Roughly 85 degrees in radians
+                pitchAngle = Math.max(-maxPitch, Math.min(maxPitch, pitchAngle));
+
+                // Apply rotational angles cleanly using Euler tracking rotation coordinates
+                // We rotate yaw around standard global world-axis Y, and pitch around camera horizontal axis X
+                const targetRotation = new THREE.Quaternion();
+
+                // Construct Euler angles to generate rotation quaternions (helps skip gimbal lock completely)
+                const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+                euler.x = pitchAngle;
+                euler.y = yawAngle;
+                camera.quaternion.setFromEuler(euler);
+            });
+
+            // Bind Keyboard listeners
+            window.addEventListener('keydown', (event) => {
+                handleKeyChange(event.code, true);
+            });
+
+            window.addEventListener('keyup', (event) => {
+                handleKeyChange(event.code, false);
+            });
+        }
+
+        // Utility to map keyboard events to clean state definitions
+        function handleKeyChange(keyCode, isPressed) {
+            switch (keyCode) {
+                case 'KeyW':
+                case 'ArrowUp':
+                    keyboardState.forward = isPressed;
+                    break;
+                case 'KeyS':
+                case 'ArrowDown':
+                    keyboardState.backward = isPressed;
+                    break;
+                case 'KeyA':
+                case 'ArrowLeft':
+                    keyboardState.left = isPressed;
+                    break;
+                case 'KeyD':
+                case 'ArrowRight':
+                    keyboardState.right = isPressed;
+                    break;
+            }
+        }
+
+        // =========================================================================
+        // 4. PHYSICS & VELOCITY MOVEMENT MOVEMENT LOGIC
+        // =========================================================================
+
+        // Velocity vectors
+        const playerVelocity = new THREE.Vector3(0, 0, 0);
+
+        // Constant movement configuration parameters (unit values per second)
+        const ACCELERATION = 40.0;  // How fast velocity builds up
+        const MAX_SPEED = 12.0;     // Terminal top velocity limit (run-speed)
+        const FRICTION = 8.0;       // Damping drag factor simulating foot drag friction
+
+        function updatePlayerMovement(dt) {
+            // Apply high ground-drag friction dynamically over dt to slow down when keyboard is idle
+            // This prevents sliding forever like on ice
+            playerVelocity.x -= playerVelocity.x * FRICTION * dt;
+            playerVelocity.z -= playerVelocity.z * FRICTION * dt;
+
+            // Only process WASD key vectors if pointer controls are currently locked
+            if (isControlsLocked) {
+                // Initialize direction tracking vector based on key bindings
+                const inputDirection = new THREE.Vector3(0, 0, 0);
+
+                if (keyboardState.forward) inputDirection.z -= 1.0;
+                if (keyboardState.backward) inputDirection.z += 1.0;
+                if (keyboardState.left) inputDirection.x -= 1.0;
+                if (keyboardState.right) inputDirection.x += 1.0;
+
+                // Normalize input vector so moving diagonally doesn't make you travel faster
+                inputDirection.normalize();
+
+                // Project input direction vector relative to camera horizontal orientation direction (Yaw only)
+                // This lets player forward match wherever their camera is pointing horizontally
+                const cameraDirection = new THREE.Vector3(0, 0, -1);
+                cameraDirection.applyQuaternion(camera.quaternion);
+
+                // Project camera angle into ground plane vectors (X-Z plane only)
+                cameraDirection.y = 0;
+                cameraDirection.normalize();
+
+                // Derive sideways (strafe) vector by taking the cross product of the camera direction and global up-vector
+                const cameraRight = new THREE.Vector3();
+                cameraRight.crossVectors(cameraDirection, new THREE.Vector3(0, 1, 0)).normalize();
+
+                // Compute combined movement direction vector relative to camera look angle
+                const moveVector = new THREE.Vector3(0, 0, 0);
+                moveVector.addScaledVector(cameraDirection, -inputDirection.z);
+                moveVector.addScaledVector(cameraRight, inputDirection.x);
+
+                // Add built speed onto player velocities relative to calculated movement directions
+                if (moveVector.lengthSq() > 0) {
+                    playerVelocity.addScaledVector(moveVector.normalize(), ACCELERATION * dt);
+                }
+            }
+
+            // Clamp maximum velocity limit for standard speed caps
+            const currentSpeedXZ = Math.sqrt(playerVelocity.x ** 2 + playerVelocity.z ** 2);
+            if (currentSpeedXZ > MAX_SPEED) {
+                const scalingFactor = MAX_SPEED / currentSpeedXZ;
+                playerVelocity.x *= scalingFactor;
+                playerVelocity.z *= scalingFactor;
+            }
+
+            // Finally, update camera coordinates with new calculated velocities
+            camera.position.addScaledVector(playerVelocity, dt);
+
+            // Force player camera to stay exactly at standing level on the ground plane
+            camera.position.y = 1.8;
+        }
+
+        // =========================================================================
+        // 5. DETERMINISTIC GAME RENDER LOOP
+        // =========================================================================
+
+        function gameLoop() {
+            // Queue loop callback recursively via requestAnimationFrame
+            requestAnimationFrame(gameLoop);
+
+            // Compute delta time since the last update
+            let dt = clock.getDelta();
+
+            // Safety check: Avoid huge frame steps if the game hangs or tabs out
+            if (dt > 0.1) dt = 0.1;
+
+            // Monitor performance and log framerate
+            monitorPerformance(dt);
+
+            // 1. Process Movements & Physics
+            updatePlayerMovement(dt);
+
+            // 2. Perform WebGL Render Draw Call
+            renderer.render(scene, camera);
+
+            // 3. Update active UI Dashboard
+            updateHUD();
+        }
+
+        // Monitor and smooth frame outputs
+        function monitorPerformance(dt) {
+            frameCount++;
+            const currentTime = performance.now();
+
+            if (currentTime - lastFpsUpdate >= fpsUpdateInterval) {
+                const fps = Math.round((frameCount * 1000) / (currentTime - lastFpsUpdate));
+                fpsVal.innerText = fps;
+
+                // Color code diagnostics to show clear visual performance warnings
+                if (fps < 30) {
+                    fpsVal.style.color = '#ff0000'; // Severe warning
+                } else if (fps < 50) {
+                    fpsVal.style.color = '#ffff00'; // Modest drop
+                } else {
+                    fpsVal.style.color = '#00ff00'; // Optimal solid performance
+                }
+
+                frameCount = 0;
+                lastFpsUpdate = currentTime;
+            }
+        }
+
+        // Keep Diagnostic HUD panels synchronized with internal variables
+        function updateHUD() {
+            posXVal.innerText = camera.position.x.toFixed(2);
+            posZVal.innerText = camera.position.z.toFixed(2);
+
+            const speed = Math.sqrt(playerVelocity.x ** 2 + playerVelocity.z ** 2);
+            speedVal.innerText = `${speed.toFixed(2)} m/s`;
+        }
+
+        // Start initialization and boot game engine sequence
+        window.onload = () => {
+            initEngine();
+            createEnvironment();
+            initControls();
+
+            // Initiate core render loop sequence
+            clock.start();
+            requestAnimationFrame(gameLoop);
+            console.log("3D Sandbox Core Engine Boot Complete and Running!");
+        };
+    </script>
+</body>
+</html>
