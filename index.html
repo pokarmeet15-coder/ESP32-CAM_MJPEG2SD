@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cyber-City GTA Starter (Three.js)</title>
+    <style>
+        /* CSS STYLING: Zero-dependency, modern responsive layout with neon-cyberpunk accents */
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff0055;
+            --neon-green: #39ff14;
+            --bg-color: #05050a;
+            --overlay-bg: rgba(10, 10, 25, 0.85);
+            --border-glow: 1px solid rgba(0, 243, 255, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            color: #ffffff;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Heads Up Display (HUD) */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            background: var(--overlay-bg);
+            border: var(--border-glow);
+            border-radius: 8px;
+            padding: 15px 20px;
+            min-width: 280px;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.15);
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .hud-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .hud-label {
+            color: #8fa0ba;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+
+        .hud-value {
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        .mode-walk {
+            color: var(--neon-blue);
+            text-shadow: 0 0 5px rgba(0, 243, 255, 0.5);
+        }
+
+        .mode-drive {
+            color: var(--neon-pink);
+            text-shadow: 0 0 5px rgba(255, 0, 85, 0.5);
+        }
+
+        .mode-trex {
+            color: var(--neon-green);
+            text-shadow: 0 0 5px rgba(57, 255, 20, 0.5);
+        }
+
+        /* Controls Reference Side Overlay */
+        #controls-ref {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 10;
+            background: var(--overlay-bg);
+            border: var(--border-glow);
+            border-radius: 8px;
+            padding: 15px 20px;
+            max-width: 340px;
+            font-size: 13px;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.1);
+            pointer-events: none;
+        }
+
+        #controls-ref h3 {
+            margin: 0 0 10px 0;
+            font-size: 14px;
+            color: var(--neon-blue);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+            padding-bottom: 5px;
+        }
+
+        .control-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .control-key {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-family: monospace;
+            font-weight: bold;
+            color: var(--neon-blue);
+        }
+
+        .control-desc {
+            color: #d1d5db;
+        }
+
+        /* Welcome Screen & Pointer Lock Modal */
+        #welcome-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 12, 0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+            backdrop-filter: blur(8px);
+        }
+
+        .modal-content {
+            background: rgba(15, 15, 30, 0.95);
+            border: 2px solid var(--neon-blue);
+            border-radius: 12px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.3);
+        }
+
+        .modal-content h1 {
+            margin: 0 0 15px 0;
+            font-size: 32px;
+            letter-spacing: 2px;
+            color: var(--neon-blue);
+            text-shadow: 0 0 10px rgba(0, 243, 255, 0.4);
+        }
+
+        .modal-content h2 {
+            margin: 0 0 25px 0;
+            font-size: 18px;
+            color: var(--neon-pink);
+            font-weight: 500;
+        }
+
+        .modal-content p {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #cbd5e1;
+            margin-bottom: 30px;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, var(--neon-blue), #00aaff);
+            color: #05050a;
+            border: none;
+            border-radius: 6px;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+            transition: all 0.2s ease-in-out;
+        }
+
+        .btn-start:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.6);
+        }
+
+        /* WebGL Error fallback message */
+        #webgl-error {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #110000;
+            color: #ff3333;
+            z-index: 999;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            text-align: center;
+            padding: 30px;
+        }
+
+        #webgl-error h2 {
+            font-size: 28px;
+            margin-bottom: 15px;
+        }
+
+        #webgl-error p {
+            font-size: 16px;
+            color: #ff8888;
+        }
+
+        /* Speedometer and special notifications */
+        #speed-gauge {
+            font-size: 24px;
+            font-weight: 900;
+            color: #ffffff;
+            text-shadow: 0 0 10px var(--neon-blue);
+        }
+
+        .speed-unit {
+            font-size: 12px;
+            color: #8fa0ba;
+            font-weight: normal;
+        }
+
+        /* Instructions HUD floating indicator */
+        #hud-tips {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 10;
+            background: var(--overlay-bg);
+            border: var(--border-glow);
+            border-radius: 8px;
+            padding: 10px 15px;
+            font-size: 12px;
+            color: #cbd5e1;
+            pointer-events: none;
+            max-width: 250px;
+            box-shadow: 0 0 10px rgba(0, 243, 255, 0.05);
+        }
+
+        #hud-tips p {
+            margin: 4px 0;
+        }
+
+        /* Focus prompt overlay if pointer lock lost */
+        #focus-prompt {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 50;
+            background: rgba(10, 10, 25, 0.9);
+            border: 2px dashed var(--neon-blue);
+            padding: 20px 40px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 18px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--neon-blue);
+            pointer-events: none;
+            text-shadow: 0 0 5px rgba(0, 243, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- MAIN WELCOME MODAL & POINTER LOCK TRIGGER -->
+    <div id="welcome-modal">
+        <div class="modal-content">
+            <h1>CYBER-CITY 3D STARTER</h1>
+            <h2>Three.js Powered 3D Physics Sandbox</h2>
+            <p>
+                Welcome to a zero-configuration, production-ready 3D exploration and driving playground.
+                Experience a low-poly cyberpunk visual style, physics-based walking and vehicle modes,
+                and dynamic shadows. You can even switch to pilot a gigantic procedural **Tyrannosaurus Rex (T-Rex)**!
+            </p>
+            <p style="font-size: 13px; color: var(--neon-blue); border-top: 1px solid rgba(0,243,255,0.2); padding-top: 15px; margin-bottom: 25px;">
+                Note: This simulation requires pointer lock. Left-click to lock your mouse and steer, press ESC to release.
+            </p>
+            <button class="btn-start" id="btn-start-game">CLICK TO PLAY</button>
+        </div>
+    </div>
+
+    <!-- HUD OVERLAY -->
+    <div id="hud">
+        <div class="hud-row">
+            <span class="hud-label">FPS</span>
+            <span class="hud-value" id="hud-fps">00</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Mode</span>
+            <span class="hud-value" id="hud-mode">WALKING</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Vehicle</span>
+            <span class="hud-value" id="hud-vehicle">-</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Speed</span>
+            <span class="hud-value" id="hud-speed"><span id="speed-gauge">0</span> <span class="speed-unit">km/h</span></span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Position</span>
+            <span class="hud-value" id="hud-coords">X: 0.0, Z: 0.0</span>
+        </div>
+    </div>
+
+    <!-- ON-SCREEN INSTRUCTIONS FLOATING BOX -->
+    <div id="hud-tips">
+        <p style="font-weight: bold; color: var(--neon-blue); border-bottom: 1px solid rgba(0,243,255,0.15); padding-bottom: 3px; margin-bottom: 5px; text-transform: uppercase;">PRO TIP</p>
+        <p>Approach a vehicle on foot and press <span style="color: var(--neon-pink); font-weight: bold;">[F]</span> to enter and drive!</p>
+        <p>Press <span style="color: var(--neon-blue); font-weight: bold;">[F]</span> again to exit and return to first-person mode.</p>
+        <p>Switch vehicles directly using <span style="color: var(--neon-green); font-weight: bold;">[1]</span>, <span style="color: var(--neon-green); font-weight: bold;">[2]</span>, or <span style="color: var(--neon-green); font-weight: bold;">[3]</span> keys anytime.</p>
+    </div>
+
+    <!-- PERSISTENT CONTROLS REFERENCE -->
+    <div id="controls-ref">
+        <h3>CONTROLS LAYOUT</h3>
+        <div class="control-item">
+            <span class="control-desc">Accelerate / Move Forward</span>
+            <span class="control-key">W / &uarr;</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Brake / Reverse / Move Backward</span>
+            <span class="control-key">S / &darr;</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Steer / Strafe Left & Right</span>
+            <span class="control-key">A / D / &larr; / &rarr;</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Look / Mouse Aim</span>
+            <span class="control-key">Mouse Move</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Pointer Lock / Unlock</span>
+            <span class="control-key">Click / ESC</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Handbrake / Strong Stop</span>
+            <span class="control-key">Space</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Switch to Car</span>
+            <span class="control-key">1 / C</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Switch to Bike</span>
+            <span class="control-key">2 / B</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Switch to T-Rex (Playable)</span>
+            <span class="control-key">3 / T</span>
+        </div>
+        <div class="control-item">
+            <span class="control-desc">Enter / Exit Vehicle</span>
+            <span class="control-key">F</span>
+        </div>
+    </div>
+
+    <!-- POINTER LOCK INTERRUPT NOTIFICATION -->
+    <div id="focus-prompt">Click Screen to Resume Control</div>
+
+    <!-- WEBGL ERROR BANNER -->
+    <div id="webgl-error">
+        <h2>WebGL Context Error</h2>
+        <p>We are sorry, but your graphics card or browser does not support WebGL. WebGL is required to render 3D elements using Three.js in this simulation.</p>
+        <p>Please make sure WebGL is enabled, or update your GPU drivers and try again.</p>
+    </div>
+
+    <!-- IMPORT THREE.JS AS AN ES6 MODULE FROM UNPKG CDN -->
+    <script type="module">
+        import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+        // ============================================================================
+        // SECTION 1: CONFIG
+        // All tunable parameters for easy gameplay tweaks and extension
+        // ============================================================================
+        const CONFIG = {
+            MAP: {
+                size: 300,             // Size of the square city floor (300m x 300m)
+                wallHeight: 12,        // Height of the enclosing city walls
+                gridSpacing: 10,       // Interval for visual cyber floor grid lines
+                skyColor: 0x050510,    // Dark cyber-sunset background base color
+                groundColor: 0x0a0a18, // Glowing city floor base color
+                wallColor: 0x11112a,   // Color of border wall structures
+                gridColor: 0x00f3ff,   // Cyberpunk grid neon color
+                laserWallColor: 0xff0055 // Visual glowing fence highlight color
+            },
+            PLAYER: {
+                eyeHeight: 1.8,        // First-person view camera height from floor
+                moveSpeed: 10,         // Basic walking speed (m/s)
+                runSpeed: 18,          // Sprint speed (m/s)
+                acceleration: 60,      // Acceleration force coefficient
+                deceleration: 12,      // On-foot braking/drag coefficient
+                mouseSensitivity: 0.002, // Mouse looking speed scale
+                collisionRadius: 1.2   // Bounding circle radius of player to prevent going through walls/vehicles
+            },
+            CAMERA: {
+                fov: 70,               // Walk mode horizontal field of view
+                fovDriving: 75,        // Drive mode horizontal field of view
+                followDistance: 10,     // Default distance behind vehicles
+                followHeight: 4,       // Default altitude offset above vehicles
+                lookSpeed: 0.1,        // Camera rotation easing coefficient
+                followSpeed: 10,       // Camera spatial transition interpolation speed (scaled by dt)
+            },
+            VEHICLES: {
+                car: {
+                    name: "Cyber-Sedan",
+                    acceleration: 20,       // Driving forward thrust power
+                    maxSpeed: 45,           // Terminal velocity (m/s)
+                    reverseMaxSpeed: -15,   // Backwards terminal velocity (m/s)
+                    friction: 2.5,          // Natural coasting deceleration
+                    turnSpeed: 2.5,         // Direction steering coefficient (radians/sec)
+                    turnRadiusFactor: 0.04, // Steer scale as a ratio of speed to avoid high-speed spinouts
+                    brakeStrength: 25,      // Deceleration speed when braking
+                    handbrakeDecel: 55,     // Hard braking speed when SPACE pressed
+                    dimensions: { width: 2.2, height: 1.5, length: 4.8 }, // Box math dimensions
+                    spawnOffset: { x: -25, y: 0.75, z: 25 },
+                    color: 0x3b82f6         // Vibrant neon sapphire blue
+                },
+                bike: {
+                    name: "Neon-Cruiser",
+                    acceleration: 30,       // Fast torque acceleration
+                    maxSpeed: 55,           // Higher speed cap than the car
+                    reverseMaxSpeed: -10,
+                    friction: 3.5,
+                    turnSpeed: 3.8,         // Nimble turning radius
+                    turnRadiusFactor: 0.05,
+                    brakeStrength: 35,
+                    handbrakeDecel: 70,
+                    dimensions: { width: 1.0, height: 1.3, length: 2.4 },
+                    spawnOffset: { x: 25, y: 0.65, z: 25 },
+                    color: 0xef4444,        // Hot crimson red
+                    maxLeanAngle: 0.35      // Aesthetic physical lean rotation limit (radians) when steering
+                },
+                trex: {
+                    name: "TRex-Mech-V3",
+                    acceleration: 10,       // Slower start-up force
+                    maxSpeed: 60,           // Incredible top speed when fully accelerated (stomping)
+                    reverseMaxSpeed: -12,
+                    friction: 1.5,          // Low mechanical friction (runs on momentum)
+                    turnSpeed: 1.2,         // Massive turn radius (takes wide sweeps)
+                    turnRadiusFactor: 0.02,
+                    brakeStrength: 15,
+                    handbrakeDecel: 30,
+                    dimensions: { width: 3.2, height: 5.5, length: 7.5 },
+                    spawnOffset: { x: 0, y: 0.1, z: -40 },
+                    color: 0x10b981         // Emerald green predator hull
+                }
+            }
+        };
+
+        // ============================================================================
+        // SECTION 2: ENGINE SETUP
+        // Graphics context, light setup, responsive resizing, WebGL checks
+        // ============================================================================
+        let scene, camera, renderer, clock;
+        let ambientLight, dirLight;
+        let canvasContainer = document.getElementById('canvas-container');
+
+        function initEngine() {
+            // Check for WebGL support
+            try {
+                const canvas = document.createElement('canvas');
+                const supportsWebGL = !!(window.WebGLRenderingContext && (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')));
+                if (!supportsWebGL) throw new Error();
+            } catch (e) {
+                document.getElementById('webgl-error').style.display = 'flex';
+                return false;
+            }
+
+            // Create scene
+            scene = new THREE.Scene();
+            // Cyberpunk sunset background gradient emulation
+            scene.background = new THREE.Color(CONFIG.MAP.skyColor);
+            scene.fog = new THREE.FogExp2(CONFIG.MAP.skyColor, 0.0035);
+
+            // Create camera
+            camera = new THREE.PerspectiveCamera(CONFIG.CAMERA.fov, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, CONFIG.PLAYER.eyeHeight, 10);
+
+            // Initialize clock for framerate-independent physics
+            clock = new THREE.Clock();
+
+            // Create renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            // Cap pixel ratio at 2 to balance quality and performance on modern high-DPI (Retina) screens
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            // High-fidelity PCFSoft shadow mapping
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            canvasContainer.appendChild(renderer.domElement);
+
+            // Setup soft global and direction light shadows
+            ambientLight = new THREE.AmbientLight(0x22223b, 1.2); // Blue-grey filling tint
+            scene.add(ambientLight);
+
+            // Dynamic solar light simulating cyber sunset shadows
+            dirLight = new THREE.DirectionalLight(0xffaa66, 1.5); // Warm neon orange sun
+            dirLight.position.set(120, 180, 80);
+            dirLight.castShadow = true;
+            // shadow map size of 1024x1024 for balanced performance and visual fidelity
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            // Orthographic shadow frustum limits
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 500;
+            const d = 160;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0005; // Prevent shadow acne artifacts
+            scene.add(dirLight);
+
+            // Neon pink secondary rim light to make shapes pop
+            const fillLight = new THREE.DirectionalLight(0xff0055, 0.8);
+            fillLight.position.set(-120, 50, -80);
+            scene.add(fillLight);
+
+            // Handle responsive viewport resizing
+            window.addEventListener('resize', onWindowResize, false);
+            return true;
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // ============================================================================
+        // SECTION 3: MAP
+        // Floor plane, grid canvas generation, boundaries, obstacles/buildings
+        // ============================================================================
+        let obstacleBoxes = []; // Global list of AABB bounding volumes for collision checks
+
+        function buildMap() {
+            // Generate procedural glowing grid texture for zero external dependency loading
+            const gridCanvas = document.createElement('canvas');
+            gridCanvas.width = 128;
+            gridCanvas.height = 128;
+            const ctx = gridCanvas.getContext('2d');
+
+            // Floor base dark fill
+            ctx.fillStyle = '#05050f';
+            ctx.fillRect(0, 0, 128, 128);
+
+            // Neon crossgrid lines
+            ctx.strokeStyle = '#00f3ff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 0, 128, 128);
+
+            // Create texture
+            const gridTexture = new THREE.CanvasTexture(gridCanvas);
+            gridTexture.wrapS = THREE.RepeatWrapping;
+            gridTexture.wrapT = THREE.RepeatWrapping;
+            const repeatCount = CONFIG.MAP.size / CONFIG.MAP.gridSpacing;
+            gridTexture.repeat.set(repeatCount, repeatCount);
+
+            // Ground material definition
+            const groundMat = new THREE.MeshStandardMaterial({
+                map: gridTexture,
+                roughness: 0.6,
+                metalness: 0.8,
+            });
+
+            const groundGeo = new THREE.PlaneGeometry(CONFIG.MAP.size, CONFIG.MAP.size);
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2; // Lie flat
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Setup four boundary laser walls
+            const wallHalf = CONFIG.MAP.size / 2;
+            const wallMat = new THREE.MeshStandardMaterial({
+                color: CONFIG.MAP.wallColor,
+                roughness: 0.2,
+                metalness: 0.9,
+            });
+
+            // Boundary Wall geometries (North, South, East, West)
+            const walls = [
+                { width: CONFIG.MAP.size, height: CONFIG.MAP.wallHeight, depth: 4, px: 0, py: CONFIG.MAP.wallHeight / 2, pz: -wallHalf }, // North
+                { width: CONFIG.MAP.size, height: CONFIG.MAP.wallHeight, depth: 4, px: 0, py: CONFIG.MAP.wallHeight / 2, pz: wallHalf },  // South
+                { width: 4, height: CONFIG.MAP.wallHeight, depth: CONFIG.MAP.size, px: -wallHalf, py: CONFIG.MAP.wallHeight / 2, pz: 0 }, // West
+                { width: 4, height: CONFIG.MAP.wallHeight, depth: CONFIG.MAP.size, px: wallHalf, py: CONFIG.MAP.wallHeight / 2, pz: 0 }  // East
+            ];
+
+            walls.forEach(w => {
+                const wallGeo = new THREE.BoxGeometry(w.width, w.height, w.depth);
+                const wallMesh = new THREE.Mesh(wallGeo, wallMat);
+                wallMesh.position.set(w.px, w.py, w.pz);
+                wallMesh.receiveShadow = true;
+                wallMesh.castShadow = true;
+                scene.add(wallMesh);
+
+                // Add to physical AABB collision boxes
+                const min = new THREE.Vector3(w.px - w.width / 2, 0, w.pz - w.depth / 2);
+                const max = new THREE.Vector3(w.px + w.width / 2, w.height, w.pz + w.depth / 2);
+                obstacleBoxes.push(new THREE.Box3(min, max));
+
+                // Add stylish neon laser trims along top of walls
+                const laserGeo = new THREE.BoxGeometry(w.width + 0.2, 0.4, w.depth + 0.2);
+                const laserMat = new THREE.MeshBasicMaterial({ color: CONFIG.MAP.laserWallColor });
+                const laserMesh = new THREE.Mesh(laserGeo, laserMat);
+                laserMesh.position.set(w.px, w.py + w.height/2 - 0.1, w.pz);
+                scene.add(laserMesh);
+            });
+
+            // Populate some cool sci-fi cyber-scaffold blocks / buildings inside the sandbox
+            const architecture = [
+                { w: 20, h: 40, d: 20, x: -50, z: -50, color: 0x221144 },
+                { w: 30, h: 60, d: 30, x: 60, z: -70, color: 0x112244 },
+                { w: 15, h: 30, d: 15, x: 75, z: 45, color: 0x114422 },
+                { w: 25, h: 50, d: 25, x: -70, z: 60, color: 0x442211 },
+                // Center roundabout pillar
+                { w: 10, h: 25, d: 10, x: 0, z: 0, color: 0x111111 }
+            ];
+
+            architecture.forEach(arch => {
+                const bGeo = new THREE.BoxGeometry(arch.w, arch.h, arch.d);
+                const bMat = new THREE.MeshStandardMaterial({
+                    color: arch.color,
+                    roughness: 0.1,
+                    metalness: 0.9,
+                    bumpScale: 0.05
+                });
+                const bMesh = new THREE.Mesh(bGeo, bMat);
+                bMesh.position.set(arch.x, arch.h / 2, arch.z);
+                bMesh.castShadow = true;
+                bMesh.receiveShadow = true;
+                scene.add(bMesh);
+
+                // Add glowing trim borders to the buildings
+                const borderGeo = new THREE.BoxGeometry(arch.w + 0.2, 0.5, arch.d + 0.2);
+                const borderMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
+
+                // Bottom trim
+                const border1 = new THREE.Mesh(borderGeo, borderMat);
+                border1.position.set(arch.x, 0.25, arch.z);
+                scene.add(border1);
+
+                // Mid trim
+                const border2 = new THREE.Mesh(borderGeo, borderMat);
+                border2.position.set(arch.x, arch.h * 0.66, arch.z);
+                scene.add(border2);
+
+                // Register collision AABB
+                const min = new THREE.Vector3(arch.x - arch.w / 2, 0, arch.z - arch.d / 2);
+                const max = new THREE.Vector3(arch.x + arch.w / 2, arch.h, arch.z + arch.d / 2);
+                obstacleBoxes.push(new THREE.Box3(min, max));
+            });
+        }
+
+        // ============================================================================
+        // SECTION 4: INPUT
+        // Mouse look with pointer lock, WASD + Arrows keyboard tracker
+        // ============================================================================
+        const keys = {};
+        let isPointerLocked = false;
+
+        // Manual camera orientation tracker to completely avoid gimbal lock
+        let cameraRotation = {
+            yaw: 0,   // Horizontal left/right movement
+            pitch: 0  // Vertical look up/down rotation
+        };
+
+        function initInput() {
+            // Document keyboard captures
+            window.addEventListener('keydown', (e) => {
+                const code = e.code;
+                keys[code] = true;
+
+                // Forward mappings for unified controls
+                if (code === 'ArrowUp') keys['KeyW'] = true;
+                if (code === 'ArrowDown') keys['KeyS'] = true;
+                if (code === 'ArrowLeft') keys['KeyA'] = true;
+                if (code === 'ArrowRight') keys['KeyD'] = true;
+
+                // Handle direct instantaneous toggles/switching
+                handleInstantInput(e);
+            });
+
+            window.addEventListener('keyup', (e) => {
+                const code = e.code;
+                keys[code] = false;
+
+                if (code === 'ArrowUp') keys['KeyW'] = false;
+                if (code === 'ArrowDown') keys['KeyS'] = false;
+                if (code === 'ArrowLeft') keys['KeyA'] = false;
+                if (code === 'ArrowRight') keys['KeyD'] = false;
+            });
+
+            // Pointer lock activation hook
+            const welcomeBtn = document.getElementById('btn-start-game');
+            const welcomeModal = document.getElementById('welcome-modal');
+            const focusPrompt = document.getElementById('focus-prompt');
+
+            welcomeBtn.addEventListener('click', () => {
+                canvasContainer.requestPointerLock();
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                if (document.pointerLockElement === canvasContainer) {
+                    isPointerLocked = true;
+                    welcomeModal.style.display = 'none';
+                    focusPrompt.style.display = 'none';
+                } else {
+                    isPointerLocked = false;
+                    focusPrompt.style.display = 'block';
+                }
+            });
+
+            // Re-lock from click if lost focus
+            window.addEventListener('click', () => {
+                if (!isPointerLocked && welcomeModal.style.display === 'none') {
+                    canvasContainer.requestPointerLock();
+                }
+            });
+
+            // Mouse look listener
+            window.addEventListener('mousemove', (e) => {
+                if (!isPointerLocked) return;
+
+                // Update rotational yaw and pitch directly
+                cameraRotation.yaw -= e.movementX * CONFIG.PLAYER.mouseSensitivity;
+                cameraRotation.pitch -= e.movementY * CONFIG.PLAYER.mouseSensitivity;
+
+                // Manual pitch clamping strictly prevents visual gimbal lock flipovers
+                const maxPitch = Math.PI / 2.2; // roughly 80 degrees up or down
+                cameraRotation.pitch = Math.max(-maxPitch, Math.min(maxPitch, cameraRotation.pitch));
+            });
+        }
+
+        // ============================================================================
+        // SECTION 5: VEHICLES
+        // OOP Architecture: Base Vehicle class with Car, Bike, and Custom T-Rex Subclasses
+        // ============================================================================
+        class Vehicle {
+            constructor(type, config) {
+                this.type = type;
+                this.config = config;
+
+                // Spatial parameters
+                this.position = new THREE.Vector3(config.spawnOffset.x, config.spawnOffset.y, config.spawnOffset.z);
+                this.velocity = 0; // Forward linear velocity
+                this.steering = 0; // Current front wheel/handling direction angle
+                this.yaw = 0;      // Current absolute facing angle (radians)
+
+                // Animated parts tracker
+                this.movingTime = 0;
+
+                // Create Three.js 3D mesh container
+                this.mesh = new THREE.Group();
+                this.mesh.position.copy(this.position);
+                scene.add(this.mesh);
+
+                this.buildModel();
+            }
+
+            // Virtual builder override
+            buildModel() {}
+
+            update(dt, inputKeys) {
+                this.movingTime += dt * Math.abs(this.velocity);
+
+                // Handle basic key inputs: W (accelerate), S (brake/reverse)
+                const accelerate = inputKeys['KeyW'] || inputKeys['ArrowUp'];
+                const reverse = inputKeys['KeyS'] || inputKeys['ArrowDown'];
+                const steerLeft = inputKeys['KeyA'] || inputKeys['ArrowLeft'];
+                const steerRight = inputKeys['KeyD'] || inputKeys['ArrowRight'];
+                const handbrake = inputKeys['Space'];
+
+                // 1. Calculate Acceleration Force & Speed Limits
+                if (accelerate) {
+                    this.velocity += this.config.acceleration * dt;
+                    if (this.velocity > this.config.maxSpeed) this.velocity = this.config.maxSpeed;
+                } else if (reverse) {
+                    this.velocity -= this.config.brakeStrength * dt;
+                    if (this.velocity < this.config.reverseMaxSpeed) this.velocity = this.config.reverseMaxSpeed;
+                } else {
+                    // Apply natural physical rolling friction decay when coasting
+                    if (this.velocity > 0) {
+                        this.velocity -= this.config.friction * dt;
+                        if (this.velocity < 0) this.velocity = 0;
+                    } else if (this.velocity < 0) {
+                        this.velocity += this.config.friction * dt;
+                        if (this.velocity > 0) this.velocity = 0;
+                    }
+                }
+
+                // Apply active physical emergency stopping brakes
+                if (handbrake) {
+                    if (this.velocity > 0) {
+                        this.velocity -= this.config.handbrakeDecel * dt;
+                        if (this.velocity < 0) this.velocity = 0;
+                    } else if (this.velocity < 0) {
+                        this.velocity += this.config.handbrakeDecel * dt;
+                        if (this.velocity > 0) this.velocity = 0;
+                    }
+                }
+
+                // 2. Handle Steering Direction with turning bounds
+                let targetSteer = 0;
+                if (steerLeft) targetSteer += 1.0;
+                if (steerRight) targetSteer -= 1.0;
+
+                // Easing rotation transition logic, clamped strictly to [0, 1] to prevent exponential explosions
+                this.steering = THREE.MathUtils.lerp(this.steering, targetSteer * this.config.turnSpeed, Math.min(1.0, 6.0 * dt));
+
+                // Scaled turning radius limit according to speed - avoids high-speed spinouts
+                const relativeTurnPower = this.steering * (Math.abs(this.velocity) * this.config.turnRadiusFactor + 0.1);
+                this.yaw += relativeTurnPower * dt;
+
+                // 3. Move vehicle position through delta space
+                const prevPosition = this.position.clone();
+                // Both player and vehicles align on the same forward direction (negative Z)
+                const forwardVec = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+                this.position.addScaledVector(forwardVec, this.velocity * dt);
+
+                // 4. Run simple AABB box collision checks against static world elements
+                const isColliding = this.checkCollisions();
+                if (isColliding) {
+                    // Bounce off obstacles gently, nullify velocity to simulate a solid impact
+                    this.position.copy(prevPosition);
+                    this.velocity = -this.velocity * 0.25; // Gentle bounceback recoil
+                }
+
+                // Apply values to final visible Three.js Mesh
+                this.mesh.position.copy(this.position);
+                this.mesh.rotation.y = this.yaw;
+
+                // Run visual subclasses decorative animations
+                this.animateModel(dt);
+            }
+
+            checkCollisions() {
+                // Setup current vehicle's relative physical AABB
+                const w = this.config.dimensions.width;
+                const h = this.config.dimensions.height;
+                const l = this.config.dimensions.length;
+
+                // Create a generic bounding box around the vehicle position (non-oriented axis approximation)
+                const vBox = new THREE.Box3(
+                    new THREE.Vector3(this.position.x - w/2, 0, this.position.z - l/2),
+                    new THREE.Vector3(this.position.x + w/2, h, this.position.z + l/2)
+                );
+
+                // Iterate checking intersections with static building boundaries
+                for (let i = 0; i < obstacleBoxes.length; i++) {
+                    if (vBox.intersectsBox(obstacleBoxes[i])) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            animateModel(dt) {}
+
+            reset(posVec) {
+                this.position.copy(posVec);
+                this.velocity = 0;
+                this.steering = 0;
+                this.mesh.position.copy(this.position);
+            }
+        }
+
+        // ============================================================================
+        // SUBCLASS: CAR
+        // low-poly Cyberpunk cyber-sedan model built with parts
+        // ============================================================================
+        class Car extends Vehicle {
+            buildModel() {
+                // Chassis (Lower platform)
+                const chassisGeo = new THREE.BoxGeometry(2.1, 0.5, 4.6);
+                const chassisMat = new THREE.MeshStandardMaterial({
+                    color: this.config.color,
+                    roughness: 0.1,
+                    metalness: 0.8
+                });
+                const chassis = new THREE.Mesh(chassisGeo, chassisMat);
+                chassis.position.y = 0.4;
+                chassis.castShadow = true;
+                chassis.receiveShadow = true;
+                this.mesh.add(chassis);
+
+                // Cabin top
+                const cabinGeo = new THREE.BoxGeometry(1.8, 0.7, 2.4);
+                const cabinMat = new THREE.MeshStandardMaterial({
+                    color: 0x11111d, // Midnight dark fiberglass cabin
+                    roughness: 0.05,
+                    metalness: 0.95
+                });
+                const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+                cabin.position.set(0, 0.95, -0.2);
+                cabin.castShadow = true;
+                cabin.receiveShadow = true;
+                this.mesh.add(cabin);
+
+                // Windshield & Glowing headlights
+                const glassMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff }); // Glowing cyan windows
+                const windGeo = new THREE.BoxGeometry(1.7, 0.5, 0.1);
+                const windshield = new THREE.Mesh(windGeo, glassMat);
+                windshield.position.set(0, 0.9, 1.0);
+                this.mesh.add(windshield);
+
+                const headlightGeo = new THREE.BoxGeometry(0.5, 0.15, 0.15);
+                const headlightL = new THREE.Mesh(headlightGeo, glassMat);
+                headlightL.position.set(-0.8, 0.4, 2.3);
+                this.mesh.add(headlightL);
+
+                const headlightR = headlightL.clone();
+                headlightR.position.x = 0.8;
+                this.mesh.add(headlightR);
+
+                // Glowing neon cyber trims along sides
+                const trimGeo = new THREE.BoxGeometry(0.05, 0.1, 4.5);
+                const trimMat = new THREE.MeshBasicMaterial({ color: 0xff0055 }); // Glowing pink stripe
+                const trimL = new THREE.Mesh(trimGeo, trimMat);
+                trimL.position.set(-1.06, 0.4, 0);
+                this.mesh.add(trimL);
+
+                const trimR = trimL.clone();
+                trimR.position.x = 1.06;
+                this.mesh.add(trimR);
+
+                // 4 Wheels
+                const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.4, 16);
+                wheelGeo.rotateZ(Math.PI / 2); // Orient wheels correct
+                const wheelMat = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.9 });
+                const hubMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff }); // Glowing hubcaps
+
+                this.wheels = [];
+                const wheelPositions = [
+                    { x: -1.0, y: 0.45, z: 1.4, name: "frontL" },  // Front Left
+                    { x: 1.0, y: 0.45, z: 1.4, name: "frontR" },   // Front Right
+                    { x: -1.0, y: 0.45, z: -1.4, name: "rearL" },  // Rear Left
+                    { x: 1.0, y: 0.45, z: -1.4, name: "rearR" }    // Rear Right
+                ];
+
+                wheelPositions.forEach(pos => {
+                    const wheelGroup = new THREE.Group();
+                    wheelGroup.position.set(pos.x, pos.y, pos.z);
+
+                    const wheelMesh = new THREE.Mesh(wheelGeo, wheelMat);
+                    wheelMesh.castShadow = true;
+                    wheelGroup.add(wheelMesh);
+
+                    // Hubcap trim
+                    const hubGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.42, 8);
+                    hubGeo.rotateZ(Math.PI / 2);
+                    const hubMesh = new THREE.Mesh(hubGeo, hubMat);
+                    wheelGroup.add(hubMesh);
+
+                    this.mesh.add(wheelGroup);
+                    this.wheels.push({ group: wheelGroup, xPos: pos.x, name: pos.name });
+                });
+            }
+
+            animateModel(dt) {
+                // Rotate wheels relative to linear driving velocity
+                const rotationAmount = (this.velocity / 0.45) * dt;
+
+                this.wheels.forEach(w => {
+                    // Spin forward
+                    w.group.rotation.x += rotationAmount;
+
+                    // Turn front wheels relative to current steering parameter
+                    if (w.name.startsWith("front")) {
+                        w.group.rotation.y = this.steering * 0.22;
+                    }
+                });
+            }
+        }
+
+        // ============================================================================
+        // SUBCLASS: BIKE
+        // Procedural Sci-Fi cyberpunk motorcycle built from scratch
+        // ============================================================================
+        class Bike extends Vehicle {
+            buildModel() {
+                // Bike Main Chassis block
+                const bodyGeo = new THREE.BoxGeometry(0.5, 0.7, 1.8);
+                const bodyMat = new THREE.MeshStandardMaterial({
+                    color: this.config.color,
+                    roughness: 0.1,
+                    metalness: 0.9
+                });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = 0.65;
+                body.castShadow = true;
+                body.receiveShadow = true;
+                this.mesh.add(body);
+
+                // Seat
+                const seatGeo = new THREE.BoxGeometry(0.42, 0.15, 0.7);
+                const seatMat = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.8 });
+                const seat = new THREE.Mesh(seatGeo, seatMat);
+                seat.position.set(0, 0.95, -0.2);
+                this.mesh.add(seat);
+
+                // Glowing engine cores
+                const engineGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.6, 8);
+                engineGeo.rotateZ(Math.PI / 2);
+                const engineMat = new THREE.MeshBasicMaterial({ color: 0xff0055 }); // Glowing magenta core
+                const engine = new THREE.Mesh(engineGeo, engineMat);
+                engine.position.set(0, 0.55, 0.1);
+                this.mesh.add(engine);
+
+                // Handlebars / steering fork group
+                this.forkGroup = new THREE.Group();
+                this.forkGroup.position.set(0, 0.8, 0.7);
+                this.mesh.add(this.forkGroup);
+
+                const forkBarGeo = new THREE.BoxGeometry(0.12, 0.9, 0.12);
+                const forkBarMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.9 });
+                const forkL = new THREE.Mesh(forkBarGeo, forkBarMat);
+                forkL.position.set(-0.25, -0.2, 0.1);
+                forkL.rotation.x = -Math.PI / 10;
+                this.forkGroup.add(forkL);
+
+                const forkR = forkL.clone();
+                forkR.position.x = 0.25;
+                this.forkGroup.add(forkR);
+
+                const handleGeo = new THREE.CylinderGeometry(0.04, 0.04, 1.0, 8);
+                handleGeo.rotateZ(Math.PI/2);
+                const handleMesh = new THREE.Mesh(handleGeo, forkBarMat);
+                handleMesh.position.set(0, 0.28, 0.0);
+                this.forkGroup.add(handleMesh);
+
+                // Handles neon grips
+                const gripGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.25, 8);
+                gripGeo.rotateZ(Math.PI/2);
+                const gripMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff });
+
+                const gripL = new THREE.Mesh(gripGeo, gripMat);
+                gripL.position.set(-0.4, 0.28, 0);
+                this.forkGroup.add(gripL);
+
+                const gripR = gripL.clone();
+                gripR.position.x = 0.4;
+                this.forkGroup.add(gripR);
+
+                // Wheels
+                const bikeWheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.35, 16);
+                bikeWheelGeo.rotateZ(Math.PI / 2);
+                const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+                const rimMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff }); // Neon rims
+
+                this.frontWheelGroup = new THREE.Group();
+                this.frontWheelGroup.position.set(0, -0.5, 0.2); // Positioned relative to front fork pivot
+                const fW = new THREE.Mesh(bikeWheelGeo, wheelMat);
+                fW.castShadow = true;
+                this.frontWheelGroup.add(fW);
+                const fRim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.37, 8).rotateZ(Math.PI/2), rimMat);
+                this.frontWheelGroup.add(fRim);
+                this.forkGroup.add(this.frontWheelGroup);
+
+                this.rearWheelGroup = new THREE.Group();
+                this.rearWheelGroup.position.set(0, 0.5, -0.9);
+                const rW = new THREE.Mesh(bikeWheelGeo, wheelMat);
+                rW.castShadow = true;
+                this.rearWheelGroup.add(rW);
+                const rRim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.37, 8).rotateZ(Math.PI/2), rimMat);
+                this.rearWheelGroup.add(rRim);
+                this.mesh.add(this.rearWheelGroup);
+            }
+
+            animateModel(dt) {
+                // Spin wheels
+                const spin = (this.velocity / 0.5) * dt;
+                this.rearWheelGroup.rotation.x += spin;
+                this.frontWheelGroup.rotation.x += spin;
+
+                // Turn steering handlebars relative to steering angle
+                this.forkGroup.rotation.y = this.steering * 0.16;
+
+                // Tilt the entire motorcycle mesh when steering around curves for physics authenticity
+                const targetLean = -this.steering * this.config.maxLeanAngle;
+                this.mesh.rotation.z = THREE.MathUtils.lerp(this.mesh.rotation.z, targetLean, Math.min(1.0, 8.0 * dt));
+            }
+        }
+
+        // ============================================================================
+        // SUBCLASS: T-REX (Tyrannosaurus Rex Mech V3)
+        // Highly complex, animated mechanical voxel T-Rex using Three.js primitives
+        // ============================================================================
+        class TRex extends Vehicle {
+            buildModel() {
+                // T-Rex Main Pivot Group
+                this.trexBody = new THREE.Group();
+                this.trexBody.position.y = 2.4; // Elevated hip center of gravity
+                this.mesh.add(this.trexBody);
+
+                // Main Torso / Hip Hub
+                const torsoGeo = new THREE.BoxGeometry(1.8, 1.8, 3.2);
+                const skinMat = new THREE.MeshStandardMaterial({
+                    color: this.config.color,
+                    roughness: 0.5,
+                    metalness: 0.6
+                });
+                const torso = new THREE.Mesh(torsoGeo, skinMat);
+                torso.castShadow = true;
+                torso.receiveShadow = true;
+                this.trexBody.add(torso);
+
+                // Spiky cyber-spine scales along back
+                const plateGeo = new THREE.BoxGeometry(0.3, 0.5, 0.5);
+                const trimMat = new THREE.MeshBasicMaterial({ color: 0xff0055 }); // Hot pink plates
+
+                for (let i = 0; i < 4; i++) {
+                    const plate = new THREE.Mesh(plateGeo, trimMat);
+                    plate.position.set(0, 1.1, 1.2 - i * 0.8);
+                    plate.rotation.x = Math.PI / 4;
+                    this.trexBody.add(plate);
+                }
+
+                // Head Group
+                this.headGroup = new THREE.Group();
+                this.headGroup.position.set(0, 1.1, 1.8);
+                this.trexBody.add(this.headGroup);
+
+                // Skull Upper
+                const skullGeo = new THREE.BoxGeometry(1.4, 1.0, 2.0);
+                const skull = new THREE.Mesh(skullGeo, skinMat);
+                skull.position.set(0, 0.5, 0.7);
+                skull.castShadow = true;
+                this.headGroup.add(skull);
+
+                // Lower Jaw (Mouth can open / snap)
+                this.lowerJawGroup = new THREE.Group();
+                this.lowerJawGroup.position.set(0, -0.1, 0.5);
+                this.headGroup.add(this.lowerJawGroup);
+
+                const jawGeo = new THREE.BoxGeometry(1.3, 0.4, 1.8);
+                const jaw = new THREE.Mesh(jawGeo, skinMat);
+                jaw.position.set(0, -0.2, 0.5);
+                jaw.castShadow = true;
+                this.lowerJawGroup.add(jaw);
+
+                // White sharp teeth inside jaw
+                const teethGeo = new THREE.BoxGeometry(1.28, 0.25, 0.08);
+                const teethMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const teethTop = new THREE.Mesh(teethGeo, teethMat);
+                teethTop.position.set(0, -0.05, 1.3);
+                this.headGroup.add(teethTop);
+
+                const teethBottom = new THREE.Mesh(teethGeo, teethMat);
+                teethBottom.position.set(0, 0.05, 1.3);
+                this.lowerJawGroup.add(teethBottom);
+
+                // Glowing predator eyes
+                const eyeGeo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x00f3ff }); // Cyan laser sight
+
+                const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+                eyeL.position.set(-0.71, 0.7, 0.9);
+                this.headGroup.add(eyeL);
+
+                const eyeR = eyeL.clone();
+                eyeR.position.x = 0.71;
+                this.headGroup.add(eyeR);
+
+                // Tiny mechanical hands (hilariously authentic arms)
+                const armGeo = new THREE.BoxGeometry(0.2, 0.6, 0.2);
+                const clawGeo = new THREE.BoxGeometry(0.1, 0.2, 0.3);
+
+                this.leftArm = new THREE.Group();
+                this.leftArm.position.set(-0.95, -0.1, 1.4);
+                this.leftArm.rotation.x = -Math.PI / 6;
+                const armLMesh = new THREE.Mesh(armGeo, skinMat);
+                armLMesh.castShadow = true;
+                this.leftArm.add(armLMesh);
+                const clawLMesh = new THREE.Mesh(clawGeo, teethMat);
+                clawLMesh.position.set(0, -0.35, 0.1);
+                this.leftArm.add(clawLMesh);
+                this.trexBody.add(this.leftArm);
+
+                this.rightArm = this.leftArm.clone();
+                this.rightArm.position.x = 0.95;
+                this.trexBody.add(this.rightArm);
+
+                // Tail articulation joints
+                this.tailGroup = new THREE.Group();
+                this.tailGroup.position.set(0, 0.2, -1.5);
+                this.trexBody.add(this.tailGroup);
+
+                const tail1Geo = new THREE.BoxGeometry(1.2, 1.2, 1.8);
+                const tail1 = new THREE.Mesh(tail1Geo, skinMat);
+                tail1.position.z = -0.7;
+                tail1.castShadow = true;
+                this.tailGroup.add(tail1);
+
+                this.tailSegment2 = new THREE.Group();
+                this.tailSegment2.position.set(0, 0, -1.5);
+                this.tailGroup.add(this.tailSegment2);
+
+                const tail2Geo = new THREE.BoxGeometry(0.7, 0.7, 1.8);
+                const tail2 = new THREE.Mesh(tail2Geo, skinMat);
+                tail2.position.z = -0.7;
+                tail2.castShadow = true;
+                this.tailSegment2.add(tail2);
+
+                // Tail neon glow whip tip
+                const whipGeo = new THREE.BoxGeometry(0.3, 0.3, 1.2);
+                const whip = new THREE.Mesh(whipGeo, trimMat);
+                whip.position.z = -1.8;
+                this.tailSegment2.add(whip);
+
+                // Robust walking limbs (Left & Right Leg groups)
+                const thighGeo = new THREE.BoxGeometry(0.6, 1.6, 0.8);
+                const shinGeo = new THREE.BoxGeometry(0.4, 1.4, 0.5);
+                const footGeo = new THREE.BoxGeometry(0.9, 0.4, 1.4);
+
+                // Left Leg structure
+                this.leftLegGroup = new THREE.Group();
+                this.leftLegGroup.position.set(-1.2, 0, 0); // Offset relative to body pivot
+                this.mesh.add(this.leftLegGroup);
+
+                const thighL = new THREE.Mesh(thighGeo, skinMat);
+                thighL.position.y = -0.6;
+                thighL.castShadow = true;
+                this.leftLegGroup.add(thighL);
+
+                const shinL = new THREE.Mesh(shinGeo, skinMat);
+                shinL.position.set(0, -1.6, -0.2);
+                shinL.castShadow = true;
+                this.leftLegGroup.add(shinL);
+
+                const footL = new THREE.Mesh(footGeo, skinMat);
+                footL.position.set(0, -2.2, 0.2);
+                footL.castShadow = true;
+                this.leftLegGroup.add(footL);
+
+                // Right Leg structure
+                this.rightLegGroup = new THREE.Group();
+                this.rightLegGroup.position.set(1.2, 0, 0);
+                this.mesh.add(this.rightLegGroup);
+
+                const thighR = new THREE.Mesh(thighGeo, skinMat);
+                thighR.position.y = -0.6;
+                thighR.castShadow = true;
+                this.rightLegGroup.add(thighR);
+
+                const shinR = new THREE.Mesh(shinGeo, skinMat);
+                shinR.position.set(0, -1.6, -0.2);
+                shinR.castShadow = true;
+                this.rightLegGroup.add(shinR);
+
+                const footR = new THREE.Mesh(footGeo, skinMat);
+                footR.position.set(0, -2.2, 0.2);
+                footR.castShadow = true;
+                this.rightLegGroup.add(footR);
+            }
+
+            animateModel(dt) {
+                // If T-Rex is active, animate running swing cycles
+                const speedScale = Math.abs(this.velocity);
+                const activeCycle = this.movingTime * 0.55;
+
+                if (speedScale > 0.1) {
+                    // Left and right thigh pitch alternation simulating massive dinosaur sprint footsteps
+                    this.leftLegGroup.rotation.x = Math.sin(activeCycle) * 0.5;
+                    this.rightLegGroup.rotation.x = -Math.sin(activeCycle) * 0.5;
+
+                    // Tail sways left-to-right to maintain weight counterbalance
+                    this.tailGroup.rotation.y = Math.cos(activeCycle * 0.8) * 0.25;
+                    this.tailSegment2.rotation.y = Math.cos(activeCycle * 0.8 + 0.4) * 0.15;
+
+                    // Arms bob up & down excitedly
+                    this.leftArm.rotation.x = -Math.PI / 6 + Math.sin(activeCycle * 2) * 0.2;
+                    this.rightArm.rotation.x = -Math.PI / 6 - Math.sin(activeCycle * 2) * 0.2;
+
+                    // Snapping jaw open-close on high acceleration speed
+                    this.lowerJawGroup.rotation.x = Math.max(-0.4, -Math.sin(activeCycle * 1.5) * 0.3);
+                    this.headGroup.rotation.x = Math.sin(activeCycle * 1.5) * 0.08;
+                } else {
+                    // Easing back to natural idle breathing state
+                    const breatheCycle = clock.getElapsedTime() * 1.5;
+
+                    this.leftLegGroup.rotation.x = THREE.MathUtils.lerp(this.leftLegGroup.rotation.x, 0, Math.min(1.0, 5 * dt));
+                    this.rightLegGroup.rotation.x = THREE.MathUtils.lerp(this.rightLegGroup.rotation.x, 0, Math.min(1.0, 5 * dt));
+
+                    // Gentle breathing chest bob
+                    this.trexBody.position.y = 2.4 + Math.sin(breatheCycle) * 0.05;
+                    this.tailGroup.rotation.y = Math.sin(breatheCycle * 0.5) * 0.05;
+                    this.tailSegment2.rotation.y = Math.sin(breatheCycle * 0.5 + 0.2) * 0.03;
+
+                    this.lowerJawGroup.rotation.x = THREE.MathUtils.lerp(this.lowerJawGroup.rotation.x, 0, Math.min(1.0, 5 * dt));
+                    this.headGroup.rotation.x = THREE.MathUtils.lerp(this.headGroup.rotation.x, 0, Math.min(1.0, 5 * dt));
+                }
+            }
+        }
+
+        // ============================================================================
+        // SECTION 6: GAME LOOP & WALK-DRIVE PHYSICS
+        // Dynamic player update, smooth follow camera, fps and HUD synchronization
+        // ============================================================================
+        let carEntity, bikeEntity, trexEntity;
+        let currentVehicle = null; // null if walking on foot, holds the active driving vehicle reference otherwise
+        let lastSelectedVehicle = null; // Remembers what we were driving last so 'F' re-enters it
+
+        // Walking player state variables
+        const playerState = {
+            position: new THREE.Vector3(0, 1.8, 15), // Initial spawn point at standard eye-height
+            velocity: new THREE.Vector3(0, 0, 0),
+            yaw: 0,
+            pitch: 0,
+            isSprinting: false
+        };
+
+        // Frame rate diagnostic metrics
+        let frameCounter = 0;
+        let lastFpsUpdate = 0;
+
+        function setupGameEntities() {
+            // Build the static landscape walls and glowing architecture
+            buildMap();
+
+            // Instantiate Car, Bike, and dinosaur vehicle objects
+            carEntity = new Car('car', CONFIG.VEHICLES.car);
+            bikeEntity = new Bike('bike', CONFIG.VEHICLES.bike);
+            trexEntity = new TRex('trex', CONFIG.VEHICLES.trex);
+
+            // Default startup vehicle assignment
+            lastSelectedVehicle = carEntity;
+        }
+
+        function handleInstantInput(e) {
+            // Toggle walk / drive mode with [F]
+            if (e.code === 'KeyF') {
+                toggleWalkDriveMode();
+            }
+
+            // Quick vehicle swap hotkeys: 1 (Car), 2 (Bike), 3 (T-Rex)
+            if (e.code === 'Digit1' || e.code === 'KeyC') {
+                switchActiveVehicle(carEntity);
+            }
+            if (e.code === 'Digit2' || e.code === 'KeyB') {
+                switchActiveVehicle(bikeEntity);
+            }
+            if (e.code === 'Digit3' || e.code === 'KeyT') {
+                switchActiveVehicle(trexEntity);
+            }
+        }
+
+        function toggleWalkDriveMode() {
+            if (currentVehicle) {
+                // EXIT VEHICLE -> Return to first-person walk mode
+                playerState.position.copy(currentVehicle.position);
+                // Offset safely to the left side of the vehicle using correct left direction
+                const leftDir = new THREE.Vector3(-Math.cos(currentVehicle.yaw), 0, Math.sin(currentVehicle.yaw));
+                playerState.position.addScaledVector(leftDir, currentVehicle.config.dimensions.width + 1.2);
+                playerState.position.y = CONFIG.PLAYER.eyeHeight;
+
+                // Sync camera orientation angles
+                cameraRotation.yaw = currentVehicle.yaw;
+                cameraRotation.pitch = 0.0;
+
+                lastSelectedVehicle = currentVehicle;
+                currentVehicle = null;
+            } else {
+                // ENTER VEHICLE -> Attempt to enter nearest vehicle approach
+                const vehiclesList = [carEntity, bikeEntity, trexEntity];
+                let closest = null;
+                let minDist = 8.0; // Max approach radius (meters)
+
+                vehiclesList.forEach(v => {
+                    const dist = playerState.position.distanceTo(v.position);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closest = v;
+                    }
+                });
+
+                if (closest) {
+                    currentVehicle = closest;
+                    lastSelectedVehicle = closest;
+                } else {
+                    // Fallback: Default directly to entering the last memorized vehicle choice
+                    currentVehicle = lastSelectedVehicle;
+                }
+            }
+        }
+
+        function switchActiveVehicle(targetVehicle) {
+            if (currentVehicle) {
+                // Instantly transfer pilot seat if already driving
+                currentVehicle = targetVehicle;
+                lastSelectedVehicle = targetVehicle;
+            } else {
+                // Just switch memory of nearest vehicle so F instantly hops on it
+                lastSelectedVehicle = targetVehicle;
+                // Move target vehicle close to the player to immediately mount
+                targetVehicle.position.copy(playerState.position);
+                targetVehicle.position.y = targetVehicle.config.spawnOffset.y;
+                targetVehicle.velocity = 0;
+            }
+        }
+
+        // --- Core Animation & Physics Game Update Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Delta time computation
+            let dt = clock.getDelta();
+            // Cap delta time to prevent massive clipping jumps on high framerate spikes / browser lag
+            if (dt > 0.1) dt = 0.1;
+
+            // Update FPS diagnostics
+            frameCounter++;
+            const currentTime = clock.getElapsedTime();
+            if (currentTime - lastFpsUpdate >= 1.0) {
+                document.getElementById('hud-fps').textContent = frameCounter;
+                frameCounter = 0;
+                lastFpsUpdate = currentTime;
+            }
+
+            // RUN ACTIVE PHYSICS STATE
+            if (currentVehicle) {
+                // 1. Driving Mode Update
+                carEntity.update(dt, currentVehicle === carEntity ? keys : {});
+                bikeEntity.update(dt, currentVehicle === bikeEntity ? keys : {});
+                trexEntity.update(dt, currentVehicle === trexEntity ? keys : {});
+
+                // Camera follow movement math with smooth third-person interpolation
+                camera.fov = CONFIG.CAMERA.fovDriving;
+                camera.updateProjectionMatrix();
+
+                // Compute back direction of vehicle
+                const backYaw = currentVehicle.yaw; // Align correct yaw back offset
+                const offsetDir = new THREE.Vector3(Math.sin(backYaw), 0, Math.cos(backYaw));
+
+                // Position camera behind and above the driving vehicle mesh
+                const targetCamPos = currentVehicle.position.clone()
+                    .addScaledVector(offsetDir, CONFIG.CAMERA.followDistance)
+                    .add(new THREE.Vector3(0, CONFIG.CAMERA.followHeight + (currentVehicle === trexEntity ? 2.5 : 0), 0));
+
+                // Framerate independent smooth camera lerp
+                camera.position.lerp(targetCamPos, Math.min(1.0, CONFIG.CAMERA.followSpeed * dt));
+                camera.lookAt(currentVehicle.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
+
+                // Sync camera rotational values with vehicle facing yaw to prevent lock jumping
+                cameraRotation.yaw = currentVehicle.yaw;
+            } else {
+                // 2. Walking First-Person Mode Update
+                updatePlayerWalking(dt);
+
+                // Update non-piloted vehicles with zero inert inputs (to keep rolling animations decaying naturally)
+                carEntity.update(dt, {});
+                bikeEntity.update(dt, {});
+                trexEntity.update(dt, {});
+            }
+
+            // Sync visual heads-up HUD overlays
+            updateHUDOverlay();
+
+            // Render 3D view
+            renderer.render(scene, camera);
+        }
+
+        function updatePlayerWalking(dt) {
+            // Check sprint modifier
+            playerState.isSprinting = keys['ShiftLeft'] || keys['ShiftRight'];
+            const targetSpeed = playerState.isSprinting ? CONFIG.PLAYER.runSpeed : CONFIG.PLAYER.moveSpeed;
+
+            // Compute relative movement directions based on camera yaw looking orientation
+            // Aligned perfectly to standard negative Z forward and positive X right coordinates
+            const forwardDir = new THREE.Vector3(-Math.sin(cameraRotation.yaw), 0, -Math.cos(cameraRotation.yaw)).normalize();
+            const sideDir = new THREE.Vector3(Math.cos(cameraRotation.yaw), 0, -Math.sin(cameraRotation.yaw)).normalize();
+
+            let moveVec = new THREE.Vector3(0, 0, 0);
+            if (keys['KeyW']) moveVec.add(forwardDir);
+            if (keys['KeyS']) moveVec.addScaledVector(forwardDir, -1.0);
+            if (keys['KeyA']) moveVec.addScaledVector(sideDir, -1.0);
+            if (keys['KeyD']) moveVec.add(sideDir);
+
+            if (moveVec.lengthSq() > 0) {
+                moveVec.normalize(); // Normalize diagonal movement
+                // Accelerate player walk velocity with safe [0,1] alpha clamp preventing exponential explosion
+                playerState.velocity.lerp(moveVec.multiplyScalar(targetSpeed), Math.min(1.0, CONFIG.PLAYER.acceleration * dt));
+            } else {
+                // Apply sliding ground friction decay
+                playerState.velocity.lerp(new THREE.Vector3(0,0,0), Math.min(1.0, CONFIG.PLAYER.deceleration * dt));
+            }
+
+            // Shift walking position coordinates
+            const prevPlayerPos = playerState.position.clone();
+            playerState.position.addScaledVector(playerState.velocity, dt);
+
+            // Bounding collision checks with static scenery boundaries and other vehicles
+            const isColliding = checkPlayerCollisions();
+            if (isColliding) {
+                playerState.position.copy(prevPlayerPos);
+                playerState.velocity.set(0, 0, 0); // Solid impact full stop
+            }
+
+            // Bind Camera Position & mouse looking rotation to first person eye-level
+            camera.position.copy(playerState.position);
+            camera.fov = CONFIG.CAMERA.fov;
+            camera.updateProjectionMatrix();
+
+            // Transform looking angles back into visual camera Quaternions to completely bypass Gimbal Lock
+            const yawQuat = new THREE.Quaternion();
+            yawQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), cameraRotation.yaw);
+
+            const pitchQuat = new THREE.Quaternion();
+            pitchQuat.setFromAxisAngle(new THREE.Vector3(1, 0, 0), cameraRotation.pitch);
+
+            // Combine rotations: Yaw applied first globally, then local pitch clamp
+            const finalCamQuat = new THREE.Quaternion().multiplyQuaternions(yawQuat, pitchQuat);
+            camera.quaternion.copy(finalCamQuat);
+        }
+
+        function checkPlayerCollisions() {
+            const rad = CONFIG.PLAYER.collisionRadius;
+
+            // Build player proxy collision AABB box
+            const pBox = new THREE.Box3(
+                new THREE.Vector3(playerState.position.x - rad, 0, playerState.position.z - rad),
+                new THREE.Vector3(playerState.position.x + rad, CONFIG.PLAYER.eyeHeight, playerState.position.z + rad)
+            );
+
+            // Check architectural buildings
+            for (let i = 0; i < obstacleBoxes.length; i++) {
+                if (pBox.intersectsBox(obstacleBoxes[i])) {
+                    return true;
+                }
+            }
+
+            // Check solid boundary intersections with existing unmounted vehicles
+            const vehiclesList = [carEntity, bikeEntity, trexEntity];
+            for (let j = 0; j < vehiclesList.length; j++) {
+                const v = vehiclesList[j];
+                if (currentVehicle !== v) {
+                    const dist = playerState.position.distanceTo(v.position);
+                    const safeRadius = Math.max(v.config.dimensions.width, v.config.dimensions.length) / 2 + rad;
+                    if (dist < safeRadius) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        function updateHUDOverlay() {
+            const modeEl = document.getElementById('hud-mode');
+            const vehEl = document.getElementById('hud-vehicle');
+            const speedEl = document.getElementById('speed-gauge');
+            const coordsEl = document.getElementById('hud-coords');
+
+            if (currentVehicle) {
+                // Update Driving mode styling
+                modeEl.className = currentVehicle === trexEntity ? 'hud-value mode-trex' : 'hud-value mode-drive';
+                modeEl.textContent = currentVehicle === trexEntity ? "PREDATOR RIDING" : "DRIVING";
+                vehEl.textContent = currentVehicle.config.name;
+
+                // Speed calculation in metric km/h standard format
+                const speedKmh = Math.round(Math.abs(currentVehicle.velocity) * 3.6);
+                speedEl.textContent = speedKmh;
+                coordsEl.textContent = `X: ${currentVehicle.position.x.toFixed(1)}, Z: ${currentVehicle.position.z.toFixed(1)}`;
+            } else {
+                // Walking First-Person style mode representation
+                modeEl.className = 'hud-value mode-walk';
+                modeEl.textContent = "WALKING";
+                vehEl.textContent = "-";
+
+                const speedKmh = Math.round(playerState.velocity.length() * 3.6);
+                speedEl.textContent = speedKmh;
+                coordsEl.textContent = `X: ${playerState.position.x.toFixed(1)}, Z: ${playerState.position.z.toFixed(1)}`;
+            }
+        }
+
+        // ============================================================================
+        // SECTION 7: INIT
+        // Entry point launcher
+        // ============================================================================
+        function init() {
+            // 1. Start Graphics Context Engine
+            const success = initEngine();
+            if (!success) return;
+
+            // 2. Setup game entities, maps, physics obstacles
+            setupGameEntities();
+
+            // 3. Mount pointer-lock keyboard / mouse events
+            initInput();
+
+            // 4. Fire up the animation loop
+            animate();
+        }
+
+        // Run application on load
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
