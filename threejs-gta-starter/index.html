@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D GTA-Inspired Exploration Starter Guide & Template</title>
+    <style>
+        /* Modern, minimal layout with split screen: Left is guide/documentation, Right is interactive demo */
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --accent-blue: #38bdf8;
+            --accent-green: #4ade80;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+        }
+
+        /* Outer container splits the screen */
+        .app-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Documentation & Guide Panel */
+        .guide-panel {
+            width: 45%;
+            height: 100%;
+            overflow-y: auto;
+            border-right: 2px solid var(--border-color);
+            background-color: #0b0f19;
+            padding: 2.5rem;
+            line-height: 1.625;
+        }
+
+        /* Live 3D Viewport Panel */
+        .demo-panel {
+            width: 55%;
+            height: 100%;
+            position: relative;
+            background-color: #000;
+        }
+
+        /* Viewport Canvas */
+        #game-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Documentation Typography & Styling */
+        h1 {
+            font-size: 1.85rem;
+            color: var(--accent-blue);
+            margin-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        h2 {
+            font-size: 1.35rem;
+            color: var(--text-main);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        h2::before {
+            content: "•";
+            color: var(--accent-blue);
+            font-size: 1.8rem;
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        code {
+            font-family: Consolas, "Courier New", monospace;
+            background-color: var(--bg-card);
+            color: #f472b6;
+            padding: 0.15rem 0.35rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+
+        pre {
+            background-color: var(--bg-card);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow-x: auto;
+            margin-bottom: 1.25rem;
+        }
+
+        pre code {
+            color: #34d399;
+            background-color: transparent;
+            padding: 0;
+            font-size: 0.85rem;
+        }
+
+        ul, ol {
+            margin-left: 1.5rem;
+            margin-bottom: 1.25rem;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .alert-box {
+            background-color: rgba(56, 189, 248, 0.1);
+            border-left: 4px solid var(--accent-blue);
+            padding: 1rem;
+            border-radius: 4px;
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+        }
+
+        .alert-box.warning {
+            background-color: rgba(239, 68, 68, 0.1);
+            border-left-color: #ef4444;
+            color: #fca5a5;
+        }
+
+        /* HUD & Overlay elements in the Game Viewport */
+        #diagnostic-hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.75rem;
+            color: var(--accent-green);
+            pointer-events: none;
+            line-height: 1.4;
+            min-width: 250px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        #diagnostic-hud h3 {
+            margin-bottom: 8px;
+            color: var(--accent-blue);
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 4px;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #crosshair::before, #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+        }
+
+        #crosshair::before {
+            top: 4px;
+            left: -5px;
+            width: 20px;
+            height: 2px;
+        }
+
+        #crosshair::after {
+            top: -5px;
+            left: 4px;
+            width: 2px;
+            height: 20px;
+        }
+
+        #instructions-overlay {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            cursor: pointer;
+            z-index: 20;
+            padding: 20px;
+        }
+
+        #instructions-overlay h2 {
+            font-size: 2rem;
+            color: var(--accent-blue);
+            margin-bottom: 1rem;
+        }
+
+        #instructions-overlay p {
+            font-size: 1.1rem;
+            color: var(--text-main);
+            margin-bottom: 2rem;
+            max-width: 500px;
+        }
+
+        .kbd-guide {
+            display: inline-block;
+            background: #334155;
+            border: 1px solid #475569;
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 0.85rem;
+            color: #fff;
+            box-shadow: 0 2px 0 #1e293b;
+            margin: 0 3px;
+        }
+
+        #error-banner {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(239, 68, 68, 0.95);
+            border: 1px solid #f87171;
+            padding: 15px;
+            border-radius: 8px;
+            color: white;
+            z-index: 30;
+            display: none;
+        }
+
+        /* Responsive adaptations */
+        @media (max-width: 1024px) {
+            .app-container {
+                flex-direction: column-reverse;
+            }
+            .guide-panel, .demo-panel {
+                width: 100%;
+                height: 50%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- Left Panel: Documentation & Code Guide -->
+    <div class="guide-panel">
+        <h1>Three.js GTA Exploration Starter Guide</h1>
+        <p>Welcome! This self-contained setup provides an optimized, stable starting point for a 3D web-based GTA-inspired game using Three.js. It implements smooth first-person controls, collision mechanics, a stable delta-time game loop, dynamic lighting, and diagnostic metrics.</p>
+
+        <div class="alert-box">
+            <strong>Quick Start:</strong> This page is designed to run directly from a local development server.
+            Save this file as <code>index.html</code> and run <code>npx http-server</code> or <code>python3 -m http.server</code> in the same folder. Visit <code>http://localhost:8080</code> (or the printed port) in your browser.
+        </div>
+
+        <h2>1. Project Setup & Architecture</h2>
+        <p>Building 3D games in the browser requires a robust, zero-lag ecosystem. Our layout separates concerns into logical sections:</p>
+        <ul>
+            <li><strong>Engine Setup:</strong> Scene, Perspective Camera, Ambient/Directional lights with real-time shadow mapping, and full-viewport handling.</li>
+            <li><strong>Input Tracking:</strong> Keyboard tracking using a <code>Set</code> for multi-key combination (like strafing diagonally) and Pointer Lock API for immersive look-around rotation.</li>
+            <li><strong>Physics & Collision:</strong> Simple Euler-integration mechanics with velocity, acceleration, friction, and Axis-Aligned Bounding Box (AABB) checks preventing player penetration through objects.</li>
+            <li><strong>The Game Loop:</strong> Utilizing <code>requestAnimationFrame</code> for frame-budget-friendly updates, tracking elapsed time delta to ensure identical movement speeds at any frame rate.</li>
+        </ul>
+
+        <h2>2. Key 3D Concepts Explained</h2>
+        <p>If you are new to 3D computer graphics, keep these fundamental concepts in mind:</p>
+        <ol>
+            <li><strong>The Camera & Perspective:</strong> 3D views project a 3D space into a 2D screen. We use a <code>PerspectiveCamera</code> with fields: <em>Field of View (FOV)</em>, <em>Aspect Ratio</em>, <em>Near Plane</em>, and <em>Far Plane</em>.</li>
+            <li><strong>Vector Spaces:</strong> Positions and movements are represented by three coordinates: <code>(X, Y, Z)</code>. <code>Y</code> usually acts as the vertical up/down axis, while <code>X</code> and <code>Z</code> represent horizontal movement (east/west and north/south).</li>
+            <li><strong>Gimbal Lock & Rotation:</strong> Standard Euler angles can lock up (gimbal lock) if pitch reaches absolute vertical (+90 or -90 degrees). We bypass this by clamping pitch rotation between -85 and +85 degrees, using quaternions or custom direction calculation vectors.</li>
+            <li><strong>Bounding Box Collision:</strong> We define flat boxes representing walls or obstacles using <code>Box3</code>. If the player's bounding box intersects an obstacle box, we push the player back.</li>
+        </ol>
+
+        <h2>3. Inside the Loop: Order of Operations</h2>
+        <p>A game loop must execute operations sequentially to prevent visual lag (jittering):</p>
+        <pre><code>function gameLoop(time) {
+  1. Calculate Delta Time (Throttled/Cap maximum frame step)
+  2. Handle Keyboard Inputs -&gt; Calculate Target Direction
+  3. Apply Velocity / Gravity -&gt; Update Player Position
+  4. Perform Collision Checks -&gt; Offset Player Position if overlapping
+  5. Sync Camera to Player Position
+  6. Render Scene &amp; Update HUD Metrics
+  7. Loop back via requestAnimationFrame
+}</code></pre>
+
+        <h2>4. Troubleshooting & Best Practices</h2>
+        <p>Keep these optimization rules in mind as your game expands:</p>
+        <ul>
+            <li><strong>Reuse Geometries and Materials:</strong> Creating new meshes inside the game loop causes immediate performance degradation. Declare materials and geometries once in initialization.</li>
+            <li><strong>Use Shadows Judiciously:</strong> Shadows are expensive. Limit shadow resolution to sensible sizes (e.g., 2048x2048) and adjust camera shadow frustums strictly to the active playing area.</li>
+            <li><strong>Frame Rate Independence:</strong> Always scale velocities by <code>deltaTime</code>. Failing to do so will cause players to run twice as fast on 144Hz screens compared to 60Hz screens.</li>
+        </ul>
+        <p>Now, click on the right panel to activate the pointer lock and play the starter scene!</p>
+    </div>
+
+    <!-- Right Panel: The actual 3D WebGL Canvas and Interactive Demo -->
+    <div class="demo-panel">
+        <!-- Interactive Overlay to Request Pointer Lock -->
+        <div id="instructions-overlay">
+            <h2>CLICK TO PLAY</h2>
+            <p>
+                Use <span class="kbd-guide">W</span> <span class="kbd-guide">A</span> <span class="kbd-guide">S</span> <span class="kbd-guide">D</span> to move.<br>
+                Move the <span class="kbd-guide">Mouse</span> to look around.<br>
+                Press <span class="kbd-guide">ESC</span> to release mouse.
+            </p>
+        </div>
+
+        <!-- HUD display showing engine details in real-time -->
+        <div id="diagnostic-hud">
+            <h3>Diagnostic HUD</h3>
+            <div>FPS: <span id="hud-fps">0</span></div>
+            <div>Pos: X:<span id="hud-pos-x">0</span>, Y:<span id="hud-pos-y">0</span>, Z:<span id="hud-pos-z">0</span></div>
+            <div>Vel: <span id="hud-vel">0.00</span> m/s</div>
+            <div>Look Yaw: <span id="hud-yaw">0</span>&deg;, Pitch: <span id="hud-pitch">0</span>&deg;</div>
+            <div>Keys Pressed: <span id="hud-keys">-</span></div>
+            <div>AABB Colliding: <span id="hud-colliding" style="font-weight: bold;">NO</span></div>
+        </div>
+
+        <!-- Classic Game Reticle/Crosshair in the absolute center -->
+        <div id="crosshair"></div>
+
+        <!-- Error notification banner -->
+        <div id="error-banner"></div>
+
+        <!-- WebGL Canvas target -->
+        <canvas id="game-canvas"></canvas>
+    </div>
+</div>
+
+<!-- ES6 Module imports Three.js and PointerLockControls dynamically -->
+<script type="module">
+    // Direct Unpkg imports of standard, unmodified Three.js libraries
+    import * as THREE from 'https://unpkg.com/three@0.152.2/build/three.module.js';
+
+    // -------------------------------------------------------------
+    // Configuration & Tuning Constants
+    // -------------------------------------------------------------
+    const MOVEMENT_SPEED = 30.0;    // Maximum speed of player (m/s)
+    const ACCELERATION = 140.0;     // Acceleration force (m/s^2)
+    const FRICTION = 10.0;         // Friction coeff (deceleration)
+    const PLAYER_HEIGHT = 1.8;      // Height of camera view from ground (meters)
+    const MOUSE_SENSITIVITY = 0.002; // Look mouse sensitivity
+    const GRAVITY = 9.8;            // Gravity fallback if vertical movement is added
+
+    // Bounds boundaries representing player shape
+    const PLAYER_RADIUS = 0.6;      // Cylinder radius around player
+
+    // -------------------------------------------------------------
+    // Application State Variables
+    // -------------------------------------------------------------
+    let scene, camera, renderer;
+    let clock;
+    let errorBanner = document.getElementById('error-banner');
+
+    // Input States
+    const keysPressed = new Set();
+    let isPointerLocked = false;
+    let cameraYaw = 0;   // Left-right angle
+    let cameraPitch = 0; // Up-down angle
+
+    // Player State Metrics
+    const playerPosition = new THREE.Vector3(0, PLAYER_HEIGHT, 0);
+    const playerVelocity = new THREE.Vector3();
+    const playerBoundingBox = new THREE.Box3();
+    let collidingObstacles = [];
+
+    // Diagnostics State
+    let lastFrameTime = performance.now();
+    let fpsFrames = 0;
+    let fpsLastUpdate = performance.now();
+    let currentFps = 0;
+
+    // List of collidable obstacles
+    const collidables = [];
+
+    // DOM References
+    const overlay = document.getElementById('instructions-overlay');
+    const hudFps = document.getElementById('hud-fps');
+    const hudPosX = document.getElementById('hud-pos-x');
+    const hudPosY = document.getElementById('hud-pos-y');
+    const hudPosZ = document.getElementById('hud-pos-z');
+    const hudVel = document.getElementById('hud-vel');
+    const hudYaw = document.getElementById('hud-yaw');
+    const hudPitch = document.getElementById('hud-pitch');
+    const hudKeys = document.getElementById('hud-keys');
+    const hudColliding = document.getElementById('hud-colliding');
+
+    // -------------------------------------------------------------
+    // Error Handling Utility
+    // -------------------------------------------------------------
+    function displayError(message) {
+        console.error("Game Setup Error: " + message);
+        errorBanner.innerText = message;
+        errorBanner.style.display = 'block';
+    }
+
+    // -------------------------------------------------------------
+    // Engine Initialization
+    // -------------------------------------------------------------
+    function init() {
+        try {
+            // 1. Scene Construction
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0f1d);
+            // Add volumetric/fog effect to smooth camera clipping and look immersive
+            scene.fog = new THREE.FogExp2(0x0a0f1d, 0.015);
+
+            // 2. Camera Setup
+            const canvasContainer = document.querySelector('.demo-panel');
+            const width = canvasContainer.clientWidth;
+            const height = canvasContainer.clientHeight;
+
+            // Perspective camera parameters (FOV, aspect ratio, near clip, far clip)
+            camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
+            camera.position.copy(playerPosition);
+
+            // 3. Renderer Setup
+            const canvas = document.getElementById('game-canvas');
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap at 2 to preserve GPU performance
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Softer, nicer looking shadows
+
+            // 4. Lights Configuration
+            // Ambient lighting guarantees no fully black/dark faces
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.25);
+            scene.add(ambientLight);
+
+            // Directional Light mimicking realistic sun placement and cast shadow mapping
+            const sunLight = new THREE.DirectionalLight(0xffffff, 1.0);
+            sunLight.position.set(30, 60, 20);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 200;
+            const d = 50; // Shadow camera coverage radius
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            // 5. Environment Creation (The Grid Floor and Obstacles)
+            buildEnvironment();
+
+            // 6. Clock Setup for Physics Delat Time Track
+            clock = new THREE.Clock();
+
+            // 7. Establish Input Event Handlers
+            setupInputs();
+
+            // 8. Start Loop Execution
+            requestAnimationFrame(gameLoop);
+
+            console.log("3D engine initialized successfully.");
+
+        } catch (error) {
+            displayError("Initialization failed: " + error.message);
+        }
+    }
+
+    // -------------------------------------------------------------
+    // Build Environment (Meshes & Static Colliders)
+    // -------------------------------------------------------------
+    function buildEnvironment() {
+        // Large, styled checkerboard ground plane
+        const floorSize = 200;
+        const floorGeometry = new THREE.PlaneGeometry(floorSize, floorSize);
+
+        // Custom checkboard visual shader/material
+        const floorMaterial = new THREE.MeshStandardMaterial({
+            color: 0x1e293b,
+            roughness: 0.8,
+            metalness: 0.1
+        });
+        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+        floor.rotation.x = -Math.PI / 2; // Flat ground rotation
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Grid helper directly on top of floor to give depth/velocity perspective
+        const gridHelper = new THREE.GridHelper(floorSize, 100, 0x38bdf8, 0x334155);
+        gridHelper.position.y = 0.01; // Tiny offset to avoid z-fighting
+        scene.add(gridHelper);
+
+        // Generate various box structures to act as obstacle pillars (AABB test targets)
+        const geometries = [
+            new THREE.BoxGeometry(4, 8, 4),
+            new THREE.BoxGeometry(6, 4, 6),
+            new THREE.BoxGeometry(3, 12, 3),
+            new THREE.BoxGeometry(8, 6, 4)
+        ];
+
+        const materials = [
+            new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }), // Red
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }), // Orange/Amber
+            new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 }), // Green
+            new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.4 })  // Blue
+        ];
+
+        // Specific positions for static obstacles
+        const obstaclePositions = [
+            { x: -15, z: -15, type: 0 },
+            { x: 15, z: -20, type: 1 },
+            { x: -25, z: 25, type: 2 },
+            { x: 20, z: 20, type: 3 },
+            { x: 0, z: -35, type: 0 },
+            { x: -35, z: -5, type: 1 },
+            { x: 35, z: -10, type: 2 },
+            { x: 5, z: 35, type: 3 }
+        ];
+
+        obstaclePositions.forEach((pos, idx) => {
+            const geom = geometries[pos.type];
+            const mat = materials[pos.type];
+            const mesh = new THREE.Mesh(geom, mat);
+
+            // Put mesh base on the floor
+            geom.computeBoundingBox();
+            const height = geom.boundingBox.max.y - geom.boundingBox.min.y;
+            mesh.position.set(pos.x, height / 2, pos.z);
+
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            // Compute its bounding box and push to collidables array
+            mesh.geometry.computeBoundingBox();
+            const boundingBox = new THREE.Box3();
+            boundingBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+
+            // Keep dynamic record of bounding boxes
+            collidables.push({
+                mesh: mesh,
+                box: boundingBox
+            });
+        });
+    }
+
+    // -------------------------------------------------------------
+    // Input Handling (Pointer Lock & Keyboard)
+    // -------------------------------------------------------------
+    function setupInputs() {
+        // Request pointer lock when overlay is clicked
+        overlay.addEventListener('click', () => {
+            document.body.requestPointerLock();
+        });
+
+        // Track Pointer Lock changes
+        document.addEventListener('pointerlockchange', () => {
+            if (document.pointerLockElement === document.body) {
+                isPointerLocked = true;
+                overlay.style.display = 'none';
+                console.log("Pointer Locked - input capturing active.");
+            } else {
+                isPointerLocked = false;
+                overlay.style.display = 'flex';
+                // Reset keys to prevent sticking
+                keysPressed.clear();
+                console.log("Pointer Unlocked - input capturing suspended.");
+            }
+        });
+
+        // Handle raw mouse movements
+        document.addEventListener('mousemove', (event) => {
+            if (!isPointerLocked) return;
+
+            // Update Yaw (horizontal looking rotation)
+            cameraYaw -= event.movementX * MOUSE_SENSITIVITY;
+
+            // Update Pitch (vertical looking rotation)
+            cameraPitch -= event.movementY * MOUSE_SENSITIVITY;
+
+            // Clamp vertical camera looking (Gimbal lock avoidance)
+            // -85 degrees to +85 degrees in radians
+            const limit = 85 * Math.PI / 180;
+            cameraPitch = Math.max(-limit, Math.min(limit, cameraPitch));
+        });
+
+        // Key Press Listeners
+        window.addEventListener('keydown', (event) => {
+            if (!isPointerLocked) return;
+            const code = event.code;
+            keysPressed.add(code);
+        });
+
+        window.addEventListener('keyup', (event) => {
+            const code = event.code;
+            keysPressed.delete(code);
+        });
+    }
+
+    // -------------------------------------------------------------
+    // Core Game Update Loop (Tick)
+    // -------------------------------------------------------------
+    function gameLoop(time) {
+        requestAnimationFrame(gameLoop);
+
+        // 1. Calculate Frame Delta Time
+        // Cap dynamic delta to avoid huge physics jumps/explosions on lag spikes
+        let deltaTime = clock.getDelta();
+        if (deltaTime > 0.1) deltaTime = 0.1;
+
+        // Perform standard state updates
+        updateFPS(time);
+
+        if (isPointerLocked) {
+            updatePhysics(deltaTime);
+        }
+
+        // Render Scene View
+        renderer.render(scene, camera);
+
+        // Update Diagnostics UI
+        updateHUD();
+    }
+
+    // -------------------------------------------------------------
+    // FPS Rate Monitor Tracker
+    // -------------------------------------------------------------
+    function updateFPS(time) {
+        fpsFrames++;
+        if (time > fpsLastUpdate + 1000) {
+            currentFps = Math.round((fpsFrames * 1000) / (time - fpsLastUpdate));
+            fpsFrames = 0;
+            fpsLastUpdate = time;
+        }
+    }
+
+    // -------------------------------------------------------------
+    // Movement and Collision Mechanics
+    // -------------------------------------------------------------
+    function updatePhysics(deltaTime) {
+        // Compute current movement orientation direction from inputs
+        const targetDirection = new THREE.Vector3();
+
+        if (keysPressed.has('KeyW') || keysPressed.has('ArrowUp')) {
+            targetDirection.z += 1; // Forward in local space (aligned with view vector)
+        }
+        if (keysPressed.has('KeyS') || keysPressed.has('ArrowDown')) {
+            targetDirection.z -= 1; // Backward in local space
+        }
+        if (keysPressed.has('KeyA') || keysPressed.has('ArrowLeft')) {
+            targetDirection.x += 1; // Left/strafe-left in local space
+        }
+        if (keysPressed.has('KeyD') || keysPressed.has('ArrowRight')) {
+            targetDirection.x -= 1; // Right/strafe-right in local space
+        }
+
+        // Normalize direction so diagonal running isn't faster
+        targetDirection.normalize();
+
+        // Convert the input vector from camera/yaw relative space to world space direction
+        const yawEuler = new THREE.Euler(0, cameraYaw, 0, 'YXZ');
+        targetDirection.applyEuler(yawEuler);
+
+        // Apply forces (acceleration / friction) to velocity vector
+        if (targetDirection.lengthSq() > 0) {
+            // Apply acceleration in target direction
+            playerVelocity.addScaledVector(targetDirection, ACCELERATION * deltaTime);
+        } else {
+            // Decelerate via friction sliding
+            const speed = playerVelocity.length();
+            if (speed > 0) {
+                const drop = speed * FRICTION * deltaTime;
+                const newSpeed = Math.max(0, speed - drop);
+                playerVelocity.multiplyScalar(newSpeed / speed);
+            }
+        }
+
+        // Clamp maximum speed to maintain target velocity limits
+        const currentSpeed = playerVelocity.length();
+        if (currentSpeed > MOVEMENT_SPEED) {
+            playerVelocity.multiplyScalar(MOVEMENT_SPEED / currentSpeed);
+        }
+
+        // Apply current velocities to temporary new position
+        const potentialPos = playerPosition.clone().addScaledVector(playerVelocity, deltaTime);
+
+        // AABB Bounding Box collision checks
+        collidingObstacles = [];
+
+        // Define player's personal AABB bounding box for the next potential spot
+        playerBoundingBox.set(
+            new THREE.Vector3(potentialPos.x - PLAYER_RADIUS, 0, potentialPos.z - PLAYER_RADIUS),
+            new THREE.Vector3(potentialPos.x + PLAYER_RADIUS, PLAYER_HEIGHT, potentialPos.z + PLAYER_RADIUS)
+        );
+
+        // Evaluate intersection overlapping against static obstacles
+        collidables.forEach((item) => {
+            // Update obstacle bounding box in case of world coordinate shifts
+            item.box.copy(item.mesh.geometry.boundingBox).applyMatrix4(item.mesh.matrixWorld);
+
+            if (playerBoundingBox.intersectsBox(item.box)) {
+                collidingObstacles.push(item);
+
+                // Simple collision resolution: Sliding against bounding box edges
+                const playerMin = playerBoundingBox.min;
+                const playerMax = playerBoundingBox.max;
+                const blockMin = item.box.min;
+                const blockMax = item.box.max;
+
+                // Determine shortest path overlapping axis
+                const overlapX1 = playerMax.x - blockMin.x;
+                const overlapX2 = blockMax.x - playerMin.x;
+                const overlapZ1 = playerMax.z - blockMin.z;
+                const overlapZ2 = blockMax.z - playerMin.z;
+
+                const minX = Math.min(overlapX1, overlapX2);
+                const minZ = Math.min(overlapZ1, overlapZ2);
+
+                if (minX < minZ) {
+                    // Push out along X axis
+                    if (overlapX1 < overlapX2) {
+                        potentialPos.x -= overlapX1;
+                        playerVelocity.x = 0; // Terminate sliding speed on that wall direction
+                    } else {
+                        potentialPos.x += overlapX2;
+                        playerVelocity.x = 0;
+                    }
+                } else {
+                    // Push out along Z axis
+                    if (overlapZ1 < overlapZ2) {
+                        potentialPos.z -= overlapZ1;
+                        playerVelocity.z = 0;
+                    } else {
+                        potentialPos.z += overlapZ2;
+                        playerVelocity.z = 0;
+                    }
+                }
+            }
+        });
+
+        // Apply resolved position to playerPosition coordinate
+        playerPosition.copy(potentialPos);
+
+        // Ground lock: Player is walking on flat coordinate 0 grid
+        playerPosition.y = PLAYER_HEIGHT;
+
+        // Apply updated position state directly to Three.js camera
+        camera.position.copy(playerPosition);
+
+        // Recalculate look direction from yaw and pitch angles
+        const lookDir = new THREE.Vector3();
+        lookDir.x = Math.sin(cameraYaw) * Math.cos(cameraPitch);
+        lookDir.y = Math.sin(cameraPitch);
+        lookDir.z = Math.cos(cameraYaw) * Math.cos(cameraPitch);
+
+        // Target is directly in front of camera
+        const target = camera.position.clone().add(lookDir);
+        camera.lookAt(target);
+    }
+
+    // -------------------------------------------------------------
+    // Diagnostic HUD Renderer
+    // -------------------------------------------------------------
+    function updateHUD() {
+        hudFps.innerText = currentFps;
+        hudPosX.innerText = playerPosition.x.toFixed(2);
+        hudPosY.innerText = playerPosition.y.toFixed(2);
+        hudPosZ.innerText = playerPosition.z.toFixed(2);
+
+        const speed = playerVelocity.length();
+        hudVel.innerText = speed.toFixed(2);
+
+        // Print angles in human readable degrees
+        const yawDeg = Math.round((cameraYaw * 180 / Math.PI) % 360);
+        const pitchDeg = Math.round(cameraPitch * 180 / Math.PI);
+        hudYaw.innerText = yawDeg;
+        hudPitch.innerText = pitchDeg;
+
+        // Display current active inputs list
+        if (keysPressed.size > 0) {
+            hudKeys.innerText = Array.from(keysPressed).join(', ');
+        } else {
+            hudKeys.innerText = '-';
+        }
+
+        // Highlight red active collision tag
+        if (collidingObstacles.length > 0) {
+            hudColliding.innerText = "YES (" + collidingObstacles.length + ")";
+            hudColliding.style.color = "#ef4444";
+        } else {
+            hudColliding.innerText = "NO";
+            hudColliding.style.color = "var(--accent-green)";
+        }
+    }
+
+    // -------------------------------------------------------------
+    // Dynamic Window Resize Handler
+    // -------------------------------------------------------------
+    window.addEventListener('resize', () => {
+        if (!camera || !renderer) return;
+
+        const canvasContainer = document.querySelector('.demo-panel');
+        const width = canvasContainer.clientWidth;
+        const height = canvasContainer.clientHeight;
+
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+
+        renderer.setSize(width, height);
+    });
+
+    // Run Engine Initializer on Script Load
+    init();
+</script>
+
+</body>
+</html>
