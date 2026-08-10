@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROJECT BREAKPOINT — Terminal Portal & GDD Companion</title>
+  <style>
+    /* COMPACT TOKEN SYSTEM */
+    :root {
+      --depth-slate: #05080c;
+      --corroded-steel: #0b0f19;
+      --corroded-steel-bright: #141c2f;
+      --toxic-cyan: #06b6d4;
+      --toxic-cyan-glow: rgba(6, 182, 212, 0.25);
+      --warning-amber: #f59e0b;
+      --warning-amber-glow: rgba(245, 158, 11, 0.25);
+      --ice-white: #f1f5f9;
+      --damp-cement: #64748b;
+      --terminal-scanline: rgba(6, 182, 212, 0.03);
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --border-radius: 4px;
+      --transition-speed: 0.2s;
+    }
+
+    /* THE BLACKOUT / POWER TOGGLE MECHANIC TOKEN OVERRIDES */
+    body.blackout-active {
+      --toxic-cyan: #f59e0b;
+      --toxic-cyan-glow: rgba(245, 158, 11, 0.25);
+      --warning-amber: #ef4444;
+      --warning-amber-glow: rgba(239, 68, 68, 0.25);
+      --terminal-scanline: rgba(245, 158, 11, 0.03);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--depth-slate);
+      color: var(--ice-white);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* CRT SCANLINE & GLITCH OVERLAY (THE AESTHETIC RISK) */
+    body::before {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(var(--terminal-scanline) 50%, rgba(0, 0, 0, 0.15) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+      background-size: 100% 3px, 3px 100%;
+      z-index: 1000;
+      pointer-events: none;
+    }
+
+    /* AUDIO / SYSTEM CONTROLS HEADER */
+    header {
+      background-color: var(--corroded-steel);
+      border-bottom: 2px solid var(--toxic-cyan);
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 100;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-badge {
+      background-color: var(--toxic-cyan);
+      color: var(--depth-slate);
+      font-family: var(--font-mono);
+      font-weight: 900;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: var(--border-radius);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      box-shadow: 0 0 10px var(--toxic-cyan-glow);
+    }
+
+    .logo-title {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      font-size: 13px;
+      text-transform: uppercase;
+    }
+
+    .logo-title span {
+      color: var(--toxic-cyan);
+    }
+
+    .terminal-controls {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .ctrl-btn {
+      background-color: transparent;
+      border: 1px solid var(--toxic-cyan);
+      color: var(--toxic-cyan);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 10px;
+      cursor: pointer;
+      border-radius: var(--border-radius);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      transition: all var(--transition-speed);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn:hover, .ctrl-btn:focus {
+      background-color: var(--toxic-cyan-glow);
+      box-shadow: 0 0 10px var(--toxic-cyan-glow);
+      outline: none;
+    }
+
+    .ctrl-btn.active {
+      background-color: var(--toxic-cyan);
+      color: var(--depth-slate);
+      font-weight: bold;
+    }
+
+    /* MAIN VIEWPORT LAYOUT */
+    .viewport-container {
+      flex: 1;
+      display: flex;
+      height: calc(100vh - 50px);
+      overflow: hidden;
+    }
+
+    /* LEFT VIEWPORT: THE ACTIVE INTERACTIVE TERMINAL */
+    .terminal-panel {
+      width: 45%;
+      background-color: var(--depth-slate);
+      border-right: 2px solid var(--corroded-steel-bright);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 15px;
+      gap: 15px;
+    }
+
+    .terminal-section {
+      background-color: var(--corroded-steel);
+      border: 1px solid var(--corroded-steel-bright);
+      border-radius: var(--border-radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .section-header {
+      background-color: var(--corroded-steel-bright);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--corroded-steel-bright);
+    }
+
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--toxic-cyan);
+      font-weight: 700;
+    }
+
+    /* TELEMETRY READOUTS */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding: 12px;
+    }
+
+    .telemetry-item {
+      background-color: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: var(--border-radius);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .telemetry-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--damp-cement);
+      text-transform: uppercase;
+    }
+
+    .telemetry-value {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ice-white);
+      font-weight: bold;
+      margin-top: 2px;
+    }
+
+    .telemetry-value.glowing {
+      color: var(--toxic-cyan);
+      text-shadow: 0 0 5px var(--toxic-cyan-glow);
+    }
+
+    /* THE SIGNATURE ELEMENT: CASE BOARD */
+    .case-board {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .board-canvas-container {
+      flex: 1;
+      position: relative;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 16px 16px;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    /* Draggable/Clickable Clues */
+    .clue-node {
+      position: absolute;
+      width: 110px;
+      background-color: var(--corroded-steel-bright);
+      border: 1px solid var(--damp-cement);
+      border-radius: var(--border-radius);
+      padding: 8px;
+      cursor: pointer;
+      user-select: none;
+      transition: box-shadow 0.2s, border-color 0.2s;
+      z-index: 10;
+    }
+
+    .clue-node:hover {
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+      border-color: var(--ice-white);
+    }
+
+    .clue-node.selected {
+      border-color: var(--toxic-cyan);
+      box-shadow: 0 0 12px var(--toxic-cyan-glow);
+    }
+
+    .clue-node.linked {
+      border-color: var(--warning-amber);
+      box-shadow: 0 0 12px var(--warning-amber-glow);
+    }
+
+    .clue-node .clue-thumb {
+      height: 40px;
+      background-color: var(--depth-slate);
+      border-radius: var(--border-radius);
+      margin-bottom: 6px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .clue-node .clue-thumb::after {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: repeating-linear-gradient(rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.3) 4px);
+    }
+
+    .clue-node .clue-title {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    /* Clue SVG Overlay */
+    .board-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .board-line {
+      fill: none;
+      stroke: var(--warning-amber);
+      stroke-width: 2;
+      stroke-dasharray: 4 4;
+      animation: dash 10s linear infinite;
+    }
+
+    @keyframes dash {
+      to {
+        stroke-dashoffset: -100;
+      }
+    }
+
+    .board-line-active {
+      stroke: var(--toxic-cyan);
+      stroke-width: 2;
+    }
+
+    /* CASE BRIEF SUMMARY */
+    .case-brief-panel {
+      padding: 12px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      color: var(--damp-cement);
+    }
+
+    .case-brief-header {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--toxic-cyan);
+      text-transform: uppercase;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+
+    /* RIGHT VIEWPORT: DOCUMENT READER */
+    .document-panel {
+      width: 55%;
+      background-color: var(--corroded-steel);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .doc-nav-tabs {
+      background-color: var(--depth-slate);
+      display: flex;
+      border-bottom: 2px solid var(--corroded-steel-bright);
+      overflow-x: auto;
+    }
+
+    .doc-tab {
+      background-color: transparent;
+      border: none;
+      color: var(--damp-cement);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 15px 20px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      border-right: 1px solid var(--corroded-steel-bright);
+      transition: all var(--transition-speed);
+      white-space: nowrap;
+    }
+
+    .doc-tab:hover {
+      color: var(--ice-white);
+      background-color: rgba(255, 255, 255, 0.01);
+    }
+
+    .doc-tab.active {
+      color: var(--toxic-cyan);
+      background-color: var(--corroded-steel);
+      border-bottom: 2px solid var(--toxic-cyan);
+      margin-bottom: -2px;
+    }
+
+    .doc-scroller {
+      flex: 1;
+      overflow-y: auto;
+      padding: 30px;
+      scroll-behavior: smooth;
+    }
+
+    /* GDD ARTICLE TYPOGRAPHY */
+    .gdd-content {
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .gdd-content section {
+      display: none;
+    }
+
+    .gdd-content section.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .gdd-h1 {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--toxic-cyan);
+      text-shadow: 0 0 10px var(--toxic-cyan-glow);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--corroded-steel-bright);
+      padding-bottom: 10px;
+    }
+
+    .gdd-h2 {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--warning-amber);
+      text-transform: uppercase;
+      margin-top: 30px;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gdd-h2::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background-color: var(--corroded-steel-bright);
+    }
+
+    .gdd-h3 {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ice-white);
+      margin-top: 20px;
+      margin-bottom: 10px;
+    }
+
+    .gdd-p {
+      margin-bottom: 15px;
+      color: var(--ice-white);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .gdd-p strong {
+      color: var(--toxic-cyan);
+    }
+
+    .gdd-list {
+      margin-bottom: 20px;
+      padding-left: 20px;
+    }
+
+    .gdd-list-item {
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: var(--ice-white);
+    }
+
+    .gdd-list-item strong {
+      color: var(--toxic-cyan);
+    }
+
+    /* DEEP DIVE ACCORDIONS */
+    .deep-dive {
+      background-color: var(--corroded-steel-bright);
+      border: 1px solid var(--toxic-cyan);
+      border-radius: var(--border-radius);
+      margin: 20px 0;
+      overflow: hidden;
+    }
+
+    .deep-dive-trigger {
+      width: 100%;
+      background-color: rgba(6, 182, 212, 0.05);
+      border: none;
+      color: var(--toxic-cyan);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      padding: 12px 15px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .deep-dive-trigger:hover {
+      background-color: rgba(6, 182, 212, 0.1);
+    }
+
+    .deep-dive-content {
+      padding: 15px;
+      border-top: 1px solid rgba(6, 182, 212, 0.1);
+      display: none;
+    }
+
+    .deep-dive.open .deep-dive-content {
+      display: block;
+    }
+
+    /* TABLES */
+    .gdd-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      font-size: 13px;
+    }
+
+    .gdd-table th {
+      background-color: var(--corroded-steel-bright);
+      color: var(--toxic-cyan);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px;
+      border-bottom: 2px solid var(--corroded-steel-bright);
+    }
+
+    .gdd-table td {
+      padding: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      color: var(--ice-white);
+    }
+
+    .gdd-table tr:hover td {
+      background-color: rgba(255, 255, 255, 0.01);
+    }
+
+    /* CODE & ASCII DIAGRAMS */
+    pre {
+      background-color: var(--depth-slate);
+      border-left: 3px solid var(--toxic-cyan);
+      padding: 15px;
+      border-radius: var(--border-radius);
+      overflow-x: auto;
+      margin: 20px 0;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--toxic-cyan);
+    }
+
+    /* POPUP ALERT IN CASE BOARD */
+    .notification-banner {
+      background-color: rgba(245, 158, 11, 0.1);
+      border: 1px solid var(--warning-amber);
+      color: var(--warning-amber);
+      padding: 10px;
+      border-radius: var(--border-radius);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .notification-banner span {
+      background-color: var(--warning-amber);
+      color: var(--depth-slate);
+      font-weight: bold;
+      padding: 1px 4px;
+      border-radius: 2px;
+    }
+
+    /* RESPONSIVE DESIGN */
+    @media (max-width: 1024px) {
+      body {
+        height: auto;
+        overflow-y: auto;
+      }
+      .viewport-container {
+        flex-direction: column;
+        height: auto;
+        overflow-y: visible;
+      }
+      .terminal-panel, .document-panel {
+        width: 100%;
+        height: auto;
+      }
+      .board-canvas-container {
+        height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- SYSTEM TERMINAL CONTROLS -->
+  <header>
+    <div class="logo-container">
+      <div class="logo-badge">Apex OS v4.2</div>
+      <div class="logo-title">Project <span>Breakpoint</span></div>
+    </div>
+    <div class="terminal-controls">
+      <button class="ctrl-btn" id="soundToggle" onclick="toggleRainHum()">
+        <span id="soundLabel">🔈 AMBIENT: OFF</span>
+      </button>
+      <button class="ctrl-btn" id="powerToggle" onclick="togglePowerGrid()">
+        ⚡ POWER GRID: <span id="powerLabel">CONNECTED</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SPLIT VIEWPORT CONTAINER -->
+  <div class="viewport-container">
+
+    <!-- LEFT HALF: INTERACTIVE TERMINAL -->
+    <div class="terminal-panel">
+
+      <!-- DISTRICT TELEMETRY PANEL -->
+      <div class="terminal-section">
+        <div class="section-header">
+          <div class="section-title">THE SINKS // DISTRICT TELEMETRY</div>
+          <div style="font-family: var(--font-mono); font-size: 9px; color: var(--toxic-cyan);" id="gridStatus">SYSTEM STATUS: NOMINAL</div>
+        </div>
+        <div class="telemetry-grid">
+          <div class="telemetry-item">
+            <span class="telemetry-label">Active District</span>
+            <span class="telemetry-value" id="districtVal">NEON GALLOWS</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">Grid Load</span>
+            <span class="telemetry-value glowing" id="loadVal">94.2%</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">Rain Intensity</span>
+            <span class="telemetry-value" id="weatherVal">8.5 mm/h</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIVE SYSTEMIC CASE BOARD -->
+      <div class="terminal-section" style="flex: 1; display: flex; flex-direction: column;">
+        <div class="section-header">
+          <div class="section-title">CASE BOARD // EVIDENCE LINKER</div>
+          <div style="font-family: var(--font-mono); font-size: 9px; color: var(--warning-amber);">ACTIVE LEADS: 3</div>
+        </div>
+
+        <div class="case-brief-panel">
+          <div class="case-brief-header">INSTRUCTIONS</div>
+          Connect clues on the board by clicking two related nodes sequentially. For example, connect <strong>APEX PATROL</strong> with <strong>POLICE RADAR</strong> to reveal the corporate security grid flaws and unlock technical design chapters.
+        </div>
+
+        <!-- Case Board Draggable Canvas -->
+        <div class="board-canvas-container" id="boardCanvas">
+          <svg class="board-svg" id="boardSvg"></svg>
+
+          <!-- Clue Node 1 -->
+          <div class="clue-node" id="clue1" style="top: 20px; left: 30px;" onclick="clickClue('clue1')">
+            <div class="clue-thumb" style="background-color: #0b1420; color: var(--toxic-cyan); font-family: var(--font-mono); font-size: 18px; display: flex; align-items: center; justify-content: center;">📄</div>
+            <div class="clue-title">Apex Patrol Logs</div>
+          </div>
+
+          <!-- Clue Node 2 -->
+          <div class="clue-node" id="clue2" style="top: 150px; left: 60px;" onclick="clickClue('clue2')">
+            <div class="clue-thumb" style="background-color: #0b1420; color: var(--warning-amber); font-family: var(--font-mono); font-size: 18px; display: flex; align-items: center; justify-content: center;">📡</div>
+            <div class="clue-title">Police Radar</div>
+          </div>
+
+          <!-- Clue Node 3 -->
+          <div class="clue-node" id="clue3" style="top: 20px; right: 40px;" onclick="clickClue('clue3')">
+            <div class="clue-thumb" style="background-color: #0b1420; color: #10b981; font-family: var(--font-mono); font-size: 18px; display: flex; align-items: center; justify-content: center;">💰</div>
+            <div class="clue-title">Cargo Ledger</div>
+          </div>
+
+          <!-- Clue Node 4 -->
+          <div class="clue-node" id="clue4" style="top: 150px; right: 70px;" onclick="clickClue('clue4')">
+            <div class="clue-thumb" style="background-color: #0b1420; color: #ef4444; font-family: var(--font-mono); font-size: 18px; display: flex; align-items: center; justify-content: center;">⚙️</div>
+            <div class="clue-title">Gantry Control</div>
+          </div>
+
+        </div>
+
+        <div class="case-brief-panel" style="border-top: 1px solid var(--corroded-steel-bright);">
+          <div class="notification-banner" id="terminalBanner">
+            <span>TERMINAL</span> Case Board initialized. Standing by for investigator input.
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- RIGHT HALF: DOCUMENT READER -->
+    <div class="document-panel">
+
+      <!-- NAVIGATION TABS -->
+      <nav class="doc-nav-tabs">
+        <button class="doc-tab active" onclick="switchSection('pitch')">1. Summary & Pitch</button>
+        <button class="doc-tab" onclick="switchSection('identity')">2. Core Identity</button>
+        <button class="doc-tab" onclick="switchSection('systems')">3. Gameplay Systems</button>
+        <button class="doc-tab" onclick="switchSection('world')">4. World Design</button>
+        <button class="doc-tab" onclick="switchSection('progression')">5. Progression</button>
+        <button class="doc-tab" onclick="switchSection('tech')">6. Technical & Pipeline</button>
+      </nav>
+
+      <!-- DOCUMENT CONTENT VIEW -->
+      <div class="doc-scroller">
+        <article class="gdd-content">
+
+          <!-- SECTION 1: SUMMARY & PITCH -->
+          <section id="sec-pitch" class="active">
+            <h1 class="gdd-h1">Project Breakpoint — Executive Summary & Pitch</h1>
+            <h2 class="gdd-h2">1.1 The High Concept</h2>
+            <p class="gdd-p">
+              <strong>Project Breakpoint</strong> is a dark, systemic, open-world action-investigation game set in <strong>The Sinks</strong>—a densely packed, rain-slicked, industrial neo-noir metropolis. Players step into the boots of <strong>Marcus Vance</strong>, a disgraced former corporate investigator turned mercenary-for-hire, navigating a volatile web of corporate proxy wars, smuggling rings, and desperate factions.
+            </p>
+            <p class="gdd-p">
+              Combining the driving, combat, and criminal-underworld freedom of classic open-world games with a highly interactive, systemic physical environment and a granular, clue-based investigation loop, <em>Project Breakpoint</em> rejects the sprawling, empty miles of modern open-world games. Instead, it delivers a <strong>smaller, hyper-dense, highly systemic playground</strong> where every building has a history, every street corner is simulated, and player agency is driven by physical problem-solving rather than scripted quest markers.
+            </p>
+
+            <h2 class="gdd-h2">1.2 The Pitch: Quality Over Scale</h2>
+            <p class="gdd-p">
+              Modern AAA open-world games have entered a bloated arms race of map size, resulting in generic landscapes, repetitive checklists, and astronomical production budgets ($100M+). For a publisher or investor, funding a direct competitor to <em>Grand Theft Auto V</em> or <em>Cyberpunk 2077</em> with a greenfield studio is a high-risk gamble.
+            </p>
+            <p class="gdd-p">
+              <em>Project Breakpoint</em> represents a strategic pivot: <strong>the "Micro-Metropolis."</strong> By scaling the world down to a single, hyper-detailed district (roughly 1.5 square kilometers of highly vertical, densely packed urban environment), we redirect the budget away from procedural terrain generation and repetitive asset placement, investing instead into deep, systemic physical interactions, responsive AI, and highly polished, emergent gameplay. This approach minimizes financial risk, maximizes creative distinction, and allows a moderate-sized greenfield team to ship a critically acclaimed, high-impact PC title within <strong>30 months</strong>.
+            </p>
+
+            <div class="deep-dive">
+              <button class="deep-dive-trigger" onclick="toggleDeepDive(this)">
+                🔍 THE PITCH VALUE PROPOSITIONS (INVESTOR METRICS) <span>▼</span>
+              </button>
+              <div class="deep-dive-content">
+                <p class="gdd-p"><strong>Lower Production Budget:</strong> Estimated at $6.5M – $8M (compared to $100M+ for modern AAA open-worlds), representing a highly attractive risk-to-reward ratio for mid-tier publishers or private equity groups.</p>
+                <p class="gdd-p"><strong>Clear Marketing Hook:</strong> "The open-world game where every door can be breached, every wire can be traced, and every choice ripples physically through the city."</p>
+                <p class="gdd-p"><strong>High Replayability:</strong> Because missions are designed as systemic sandboxes (similar to <em>Dishonored</em> or <em>Hitman</em>) rather than rigid scripted scripts, players will naturally generate viral gameplay clips, driving organic community marketing and long-tail sales.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- SECTION 2: CORE IDENTITY -->
+          <section id="sec-identity">
+            <h1 class="gdd-h1">Product Identity & The Core Pillars</h1>
+            <p class="gdd-p">
+              To ensure that the development team, leadership, and external investors remain aligned throughout production, every feature, mission, and system must be validated against our three core design pillars. If a proposed feature does not support at least two of these pillars, it is cut from the MVP scope.
+            </p>
+
+            <h2 class="gdd-h2">2.1 The Three Core Pillars</h2>
+            <h3 class="gdd-h3">Pillar 1: Systemic Friction & Agency</h3>
+            <p class="gdd-p">
+              The world is not a static backdrop; it is a complex machine of interlocking physics, AI, and environmental systems. If a player sees an obstacle, they should be able to solve it in at least three ways.
+            </p>
+            <p class="gdd-p">
+              <em>Example:</em> A locked warehouse gate can be bypassed by searching for a keycard (narrative/stealth), hacking the junction box (technical), ramming it with a heavy delivery truck (physics-based driving), or overloading a nearby gas line (combat/destruction).
+            </p>
+
+            <h3 class="gdd-h3">Pillar 2: High Density, Zero Bloat</h3>
+            <p class="gdd-p">
+              We measure our world in meters, not kilometers. Every alleyway, fire escape, sewage duct, and interior space serves a structural, narrative, or mechanical purpose. We reject "filler" content (such as mindless collectibles or infinite radiant quests) in favor of bespoke environmental storytelling, hidden smuggling caches, and dynamic local events that react to the player's reputation and faction alignments.
+            </p>
+
+            <h3 class="gdd-h3">Pillar 3: Methodical Action-Investigation</h3>
+            <p class="gdd-p">
+              Marcus Vance is not an invincible super-soldier. Direct combat is lethal and punishing. Players are encouraged to scout environments, tap security feeds, utilize thermal scanners, and extract intel from local informants before making their move. Information is the ultimate currency, revealing enemy weaknesses, building layouts, security patrol blindspots, and lucrative side-channel opportunities.
+            </p>
+
+            <h2 class="gdd-h2">2.2 Competitive Analysis Matrix</h2>
+            <table class="gdd-table">
+              <thead>
+                <tr>
+                  <th>Competitor</th>
+                  <th>Strengths</th>
+                  <th>Vulnerabilities / Player Fatigue</th>
+                  <th>Project Breakpoint Position</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>GTA V</strong></td>
+                  <td>Infinite scale, massive vehicle variety.</td>
+                  <td>Low environmental interactivity, "static" world.</td>
+                  <td>Hyper-density and deep physical systems. Open-ended "Black Box" missions.</td>
+                </tr>
+                <tr>
+                  <td><strong>Cyberpunk 2077</strong></td>
+                  <td>Stunning aesthetic, vertical scale.</td>
+                  <td>Relies heavily on static RPG dialogue gates.</td>
+                  <td>Emergent, unscripted faction warfare. Active, physical patrol systems.</td>
+                </tr>
+                <tr>
+                  <td><strong>Watch Dogs</strong></td>
+                  <td>Innovative hacking mechanics.</td>
+                  <td>"Press button to win" simplified hacking loop.</td>
+                  <td>Grounded investigator fantasy. Proximity physical hacks only. No magic buttons.</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <!-- SECTION 3: GAMEPLAY SYSTEMS -->
+          <section id="sec-systems">
+            <h1 class="gdd-h1">Core Gameplay Systems & MVP Scope</h1>
+
+            <h2 class="gdd-h2">3.1 Driving Mechanics: Tactile & Physics-Based</h2>
+            <p class="gdd-p">
+              Rather than utilizing an arcade, floaty physics model, driving in <em>Project Breakpoint</em> is built on a custom Unity Rigidbody wheel-collider simulation that emphasizes weight distribution, tire grip, and suspension travel.
+            </p>
+            <p class="gdd-p">
+              Vehicles feature fully physicalized destructible components (hoods, doors, tire blowouts, shattered windshields). If a tire is shot out, the tire-slip friction coefficients adjust dynamically, causing realistic steering drift. Heavy vehicles can also be used as kinetic rams to breach physical world boundaries (fences, brick walls, warehouse loading doors).
+            </p>
+
+            <h2 class="gdd-h2">3.2 Tactical Combat: Lethal & Cover-Focused</h2>
+            <p class="gdd-p">
+              Combat is designed around high lethality, tactical positioning, and physical cover destruction. Marcus Vance can only survive a few direct shots, forcing players to approach firefights with a plan.
+            </p>
+            <p class="gdd-p">
+              Cover is fully physicalized and penetrable. Drywall, wooden crates, and glass offer minimal ballistic protection; concrete pillars, steel beams, and engine blocks resist bullet penetration. Bullets drop in velocity and damage upon passing through light cover, calculated dynamically via Raycasting.
+            </p>
+
+            <h2 class="gdd-h2">3.3 Systemic Exploration & The Physical Sandbox</h2>
+            <p class="gdd-p">
+              The world of <em>Project Breakpoint</em> operates as an open-ended puzzle. The physical layout of the environment is deeply connected to electrical, structural, and mechanical networks.
+            </p>
+            <pre><code>[Local Municipal Substation] <========= (Player destroys junction box)
+            ||
+            \/
+ - Neighborhood lights shut off.
+ - Security cameras & alarm grids shut down.
+ - Hostile AI enters "Sentry Alert" state, switches to flashlights.
+ - Open-world ambient crimes spike (unscripted faction skirmishes).</code></pre>
+
+            <div class="deep-dive" id="unlockableDeepDive" style="border-color: var(--warning-amber);">
+              <button class="deep-dive-trigger" onclick="toggleDeepDive(this)" style="background-color: var(--warning-amber-glow); color: var(--warning-amber);">
+                🔓 SECRET SECURED: APEX SECURITY WEAKPOINT <span>▼</span>
+              </button>
+              <div class="deep-dive-content" style="display: block;">
+                <p class="gdd-p"><strong>Investigator Update:</strong> By pairing the <strong>Patrol Logs</strong> with the <strong>Police Radar</strong>, we have identified that Apex Corporation Security uses automated light probes and municipal power switches to lock down Sector 4. Destroying the primary substation in Neon Gallows disables all local CCTV cameras, granting an immediate silent entry route to the Atrium Plaza!</p>
+              </div>
+            </div>
+
+            <h2 class="gdd-h2">3.4 MVP Launch Scope vs. Post-Launch Deferrals</h2>
+            <table class="gdd-table">
+              <thead>
+                <tr>
+                  <th>System / Mechanic</th>
+                  <th>MVP Launch Status</th>
+                  <th>Post-Launch Expansion Status</th>
+                  <th>Production Rationale</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Vehicle Variety</strong></td>
+                  <td>3 Base Archetypes (Coupe, SUV, Bike)</td>
+                  <td>Helicopter Flight, Heavy Boats, Public Trains</td>
+                  <td>Flying/boating require massive physics overhead; deferring keeps team focused on grounded urban environments.</td>
+                </tr>
+                <tr>
+                  <td><strong>Combat Arsenal</strong></td>
+                  <td>4 Weapons (Pistol, SMG, Shotgun, Bolt Rifle)</td>
+                  <td>Heavy Grenade Launchers, Riot Shields</td>
+                  <td>Minimizes initial animation, networking, and balancing loops. Perfects core gunplay.</td>
+                </tr>
+                <tr>
+                  <td><strong>Systemic Hacking</strong></td>
+                  <td>Proximity-based terminals, fuse boxes, cameras</td>
+                  <td>Remote satellite hacking, vehicle-control overrides</td>
+                  <td>Keeps UI simple and physical. Limits scripting overhead on complex AI navigation.</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <!-- SECTION 4: WORLD DESIGN -->
+          <section id="sec-world">
+            <h1 class="gdd-h1">World Design & District Layout</h1>
+
+            <h2 class="gdd-h2">4.1 Scale, Geometry, and Density</h2>
+            <p class="gdd-p">
+              The Sinks is designed as a single coastal industrial/urban district divided into three distinct neighborhoods, connected by a network of elevated expressways, claustrophobic alleyways, and subterranean utility tunnels.
+            </p>
+            <p class="gdd-p">
+              <strong>Total Footprint:</strong> ~1.5 square kilometers (1500m x 1000m).<br>
+              <strong>Vertical Footprint:</strong> 4 distinct vertical layers:
+            </p>
+            <p class="gdd-p" style="padding-left: 20px;">
+              1. <em>Sub-Level:</em> Sewerage mains, active subway transit lines, flooded service tunnels.<br>
+              2. <em>Ground Level:</em> Rain-slicked asphalt streets, heavy industrial shipping zones.<br>
+              3. <em>Mid-Level:</em> Elevated light rails, highway overpasses, pedestrian skywalks.<br>
+              4. <em>Roof Level:</em> Industrial ventilation complexes, corporate helipads, sniper nests.
+            </p>
+
+            <h2 class="gdd-h2">4.2 Neighborhood Breakdown</h2>
+            <h3 class="gdd-h3">A. The Shipyards (Industrial Sector)</h3>
+            <p class="gdd-p">
+              Rusted iron, massive shipping containers, concrete seawalls, salt-crusted docks, and yellow floodlights piercing heavy coastal fog. Features wide, flat roadways ideal for high-speed truck pursuits, heavy operating cranes, and heavily fortified faction warehouses.
+            </p>
+            <h3 class="gdd-h3">B. Neon Gallows (Commercial & Entertainment Sector)</h3>
+            <p class="gdd-p">
+              Dense verticality, blinding holographic advertisements, narrow pedestrian corridors, rain-streaked neon storefronts, crowded alleyways, and high-tech corporate security checkpoints. Tight, twisting roads requiring nimble vehicles and precision drifting.
+            </p>
+            <h3 class="gdd-h3">C. The Iron Under (Residential Slums & Subterranean Core)</h3>
+            <p class="gdd-p">
+              Low-ceiling concrete tenements, exposed copper wiring, leaking steam pipes, warm tungsten lighting, makeshift metal shanties, and dark, flooded drainage canals. Strictly on-foot or light-motorcycle navigation.
+            </p>
+          </section>
+
+          <!-- SECTION 5: PROGRESSION -->
+          <section id="sec-progression">
+            <h1 class="gdd-h1">Progression, Economy & Player Loops</h1>
+
+            <h2 class="gdd-h2">5.1 The Macro-Loop</h2>
+            <p class="gdd-p">
+              The core progression loop of <em>Project Breakpoint</em> is built on a simple cycle: <strong>Infiltrate, Investigate, Execute, and Expand.</strong>
+            </p>
+            <pre><code>+-------------------------------------------------------------------------------+
+|                             THE PROGRESSION LOOP                              |
++-------------------------------------------------------------------------------+
+|                                                                               |
+|   1. INFILTRATE: Explore districts, tap wire networks, map out target patrol  |
+|      zones.                                                                   |
+|                                                                               |
+|   2. INVESTIGATE: Accumulate clues on Marcus's Case Board, identifying target |
+|      weak points.                                                             |
+|                                                                               |
+|   3. EXECUTE: Conduct a systemic strike (heist, sabotage, extraction) to earn |
+|      Credits & Rep.                                                           |
+|                                                                               |
+|   4. EXPAND: Spend Credits to upgrade tools/vehicles; use Rep to unlock       |
+|      districts.                                                               |
+|                                                                               |
++-------------------------------------------------------------------------------+</code></pre>
+
+            <h2 class="gdd-h2">5.2 Character Progression Trees</h2>
+            <p class="gdd-p">
+              We reject artificial, level-gated skill systems (where a pistol deals +5% damage per level) in favor of <strong>utility-based equipment and physical training progression</strong>:
+            </p>
+            <h3 class="gdd-h3">A. Tool Upgrades (The Tech Tree)</h3>
+            <p class="gdd-p">
+              Purchased at safehouse workbenches using raw electronic components and physical credits earned from cases. Includes <strong>Thermal Scanner Visor</strong> updates, <strong>Hacking Toolkits</strong> to hijack remote security camera feeds, and <strong>Pneumatic Lockpicks</strong> to speed up entry.
+            </p>
+            <h3 class="gdd-h3">B. Physical Conditioning (The Training Tree)</h3>
+            <p class="gdd-p">
+              Unlocked by visiting local fight clubs, shooting ranges, and parkour mentors in The Sinks. Unlocks active physics maneuvers like <strong>Evasive Slide</strong> into low cover, <strong>High-G Cornering</strong> handbrake vehicle maneuvers, and <strong>Weapon Stabilization</strong>.
+            </p>
+          </section>
+
+          <!-- SECTION 6: TECHNICAL & PIPELINE -->
+          <section id="sec-tech">
+            <h1 class="gdd-h1">Technical Scope & Production Pipeline</h1>
+
+            <h2 class="gdd-h2">6.1 Specifications & Unity Selection</h2>
+            <p class="gdd-p">
+              <strong>Engine:</strong> Unity 2022.3 LTS (or newer) utilizing the <strong>High Definition Render Pipeline (HDRP)</strong> for advanced volumetric fog, ray-traced reflections on rain-slicked surfaces, and premium physically based lighting on PC.
+            </p>
+            <p class="gdd-p">
+              <strong>Core Systems Architecture:</strong> <strong>Unity DOTS (Data-Oriented Technology Stack)</strong>. We utilize the Unity Entity Component System (ECS) specifically to manage high-density ambient systems—simulating hundreds of pedestrians, high-performance vehicle AI, dynamic traffic flows, and complex physical projectile calculations simultaneously without CPU performance bottlenecks.
+            </p>
+
+            <h2 class="gdd-h2">6.2 Greenfield Production Pipeline: Art & Assets</h2>
+            <p class="gdd-p">
+              Because we do not have an existing, proprietary asset library, we must structure our art pipeline defensively to prevent budget burn:
+            </p>
+            <p class="gdd-p" style="padding-left: 20px;">
+              <strong>1. Modular Grayboxing:</strong> The entire city grid is modeled using a unified 4-meter snapping grid. Buildings, elevated expressways, tunnels, and sidewalks are constructed using a library of roughly 120 interlocking modular architectural prefabs.<br>
+              <strong>2. The "Rain-Slicked" Visual Hack:</strong> A major visual differentiator of <em>Project Breakpoint</em> is its constant heavy rain and wet surface shaders. High-fidelity wet surface shaders with rich specular reflections make even simple, low-poly geometries look high-end and detailed, saving hundreds of hours of 3D modeling time.<br>
+              <strong>3. Outsourcing Strategy:</strong> Prop assets are 100% outsourced or purchased from high-quality curated asset libraries, then unified in-house via a custom Substance Painter smart material shader to ensure visual consistency. Hero assets are modeled strictly in-house to maintain precise creative control.
+            </p>
+
+            <h2 class="gdd-h2">6.3 Critical Risks & Mitigation Strategies</h2>
+            <p class="gdd-p">
+              <strong>Risk 1: High CPU Bottleneck from Physics and Systemic AI.</strong><br>
+              <em>Mitigation:</em> Strict implementation of Unity's C# Job System and Burst Compiler for all background calculations. Off-screen AI systems are placed in a low-frequency update loop, running at 10Hz instead of 60Hz.
+            </p>
+            <p class="gdd-p">
+              <strong>Risk 2: Unity HDRP Performance Issues on Mid-Range PC Specs.</strong><br>
+              <em>Mitigation:</em> Implement strict mesh LOD (Level of Detail) groupings, aggressive occlusion culling, and native integration of NVIDIA DLSS, AMD FSR, and Intel XeSS upscaling technologies early in Phase 1. Limit dynamic shadow-casting lights to 4 per viewport sector.
+            </p>
+          </section>
+
+        </article>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- AUDIO SUPPORT VARIABLES & SCRIPTS -->
+  <script>
+    // Audio State Variables (The Aesthetic Risk Support)
+    let audioContext = null;
+    let rainOscillator = null;
+    let mainGain = null;
+    let isRainPlaying = false;
+
+    function initAudio() {
+      try {
+        window.AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioContext = new AudioContext();
+
+        // Create brown/pink noise filter for rain hum
+        const bufferSize = 2 * audioContext.sampleRate;
+        const noiseBuffer = audioContext.createBuffer(1, bufferSize, audioContext.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        let lastOut = 0.0;
+
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          // Pink/brown noise filtering
+          output[i] = (lastOut + (0.02 * white)) / 1.02;
+          lastOut = output[i];
+          output[i] *= 3.5; // Gain compensation
+        }
+
+        const noise = audioContext.createBufferSource();
+        noise.buffer = noiseBuffer;
+        noise.loop = true;
+
+        // Lowpass filter to simulate indoor muffled rain
+        const filter = audioContext.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 350;
+
+        mainGain = audioContext.createGain();
+        mainGain.gain.setValueAtTime(0.0, audioContext.currentTime);
+
+        noise.connect(filter);
+        filter.connect(mainGain);
+        mainGain.connect(audioContext.destination);
+
+        noise.start(0);
+      } catch (e) {
+        console.warn("Web Audio API not supported in this browser environment.", e);
+      }
+    }
+
+    function toggleRainHum() {
+      if (!audioContext) {
+        initAudio();
+      }
+
+      const soundToggle = document.getElementById("soundToggle");
+      const soundLabel = document.getElementById("soundLabel");
+
+      if (!isRainPlaying) {
+        // Fade in
+        if (audioContext && audioContext.state === 'suspended') {
+          audioContext.resume();
+        }
+        if (mainGain) {
+          mainGain.gain.linearRampToValueAtTime(0.12, audioContext.currentTime + 1.5);
+        }
+        isRainPlaying = true;
+        soundToggle.classList.add("active");
+        soundLabel.innerText = "🔈 AMBIENT: ACTIVE";
+        playClickSound(800, 0.05);
+      } else {
+        // Fade out
+        if (mainGain) {
+          mainGain.gain.linearRampToValueAtTime(0.0, audioContext.currentTime + 1.0);
+        }
+        isRainPlaying = false;
+        soundToggle.classList.remove("active");
+        soundLabel.innerText = "🔈 AMBIENT: OFF";
+        playClickSound(600, 0.05);
+      }
+    }
+
+    function playClickSound(freq = 1000, duration = 0.04) {
+      if (!audioContext) return;
+      try {
+        const osc = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioContext.currentTime);
+        gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+        osc.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        osc.start();
+        osc.stop(audioContext.currentTime + duration);
+      } catch (e) {}
+    }
+
+    // POWER GRID SIMULATION MECHANIC
+    let isPowerOn = true;
+    function togglePowerGrid() {
+      const body = document.body;
+      const powerLabel = document.getElementById("powerLabel");
+      const gridStatus = document.getElementById("gridStatus");
+      const loadVal = document.getElementById("loadVal");
+      const weatherVal = document.getElementById("weatherVal");
+      const districtVal = document.getElementById("districtVal");
+
+      isPowerOn = !isPowerOn;
+      playClickSound(isPowerOn ? 1200 : 400, 0.08);
+
+      if (!isPowerOn) {
+        body.classList.add("blackout-active");
+        powerLabel.innerText = "BLACKOUT ACTIVE";
+        gridStatus.innerText = "WARNING: LOCAL SUBSTATION COMPROMISED";
+        gridStatus.style.color = "var(--toxic-cyan)";
+        loadVal.innerText = "4.1% (EMERGENCY)";
+        loadVal.style.color = "var(--toxic-cyan)";
+        weatherVal.innerText = "18.2 mm/h (STORMY)";
+        districtVal.innerText = "THE SEWERS (SAFE)";
+
+        updateTerminalBanner("CRITICAL ALERT: Municipal Power grid severed. Neon Gallows has entered high-security blackout protocols.");
+      } else {
+        body.classList.remove("blackout-active");
+        powerLabel.innerText = "CONNECTED";
+        gridStatus.innerText = "SYSTEM STATUS: NOMINAL";
+        gridStatus.style.color = "var(--toxic-cyan)";
+        loadVal.innerText = "94.2%";
+        loadVal.style.color = "var(--toxic-cyan)";
+        weatherVal.innerText = "8.5 mm/h";
+        districtVal.innerText = "NEON GALLOWS";
+
+        updateTerminalBanner("INFO: Local power grid restored. Apex CCTV tracking arrays re-synchronized.");
+      }
+    }
+
+    // SECTION TAB SWITCHING
+    function switchSection(sectionId) {
+      playClickSound(1000, 0.03);
+      // Remove active states
+      document.querySelectorAll(".doc-tab").forEach(tab => tab.classList.remove("active"));
+      document.querySelectorAll(".gdd-content section").forEach(sec => sec.classList.remove("active"));
+
+      // Add active states
+      const targetTab = Array.from(document.querySelectorAll(".doc-tab")).find(tab => tab.innerText.toLowerCase().includes(sectionId));
+      if (targetTab) targetTab.classList.add("active");
+
+      const targetSec = document.getElementById(`sec-${sectionId}`);
+      if (targetSec) targetSec.classList.add("active");
+
+      // Auto scroll document top
+      document.querySelector(".doc-scroller").scrollTop = 0;
+    }
+
+    // DEEP DIVE ACCORDIONS
+    function toggleDeepDive(btn) {
+      playClickSound(900, 0.04);
+      const parent = btn.parentElement;
+      const arrow = btn.querySelector("span");
+      parent.classList.toggle("open");
+      if (parent.classList.contains("open")) {
+        arrow.innerText = "▲";
+      } else {
+        arrow.innerText = "▼";
+      }
+    }
+
+    // INTERACTIVE CASE BOARD SYSTEM
+    let selectedClue = null;
+    const connectedLines = [];
+    const correctPairs = [
+      ["clue1", "clue2"], // Patrol Logs + Police Radar
+      ["clue3", "clue4"]  // Cargo Ledger + Gantry Control
+    ];
+
+    function clickClue(clueId) {
+      const node = document.getElementById(clueId);
+      playClickSound(1100, 0.04);
+
+      if (!selectedClue) {
+        selectedClue = clueId;
+        node.classList.add("selected");
+        updateTerminalBanner(`LEAD SELECTED: Connecting ${node.querySelector(".clue-title").innerText}... Click another target node to link.`);
+      } else {
+        if (selectedClue === clueId) {
+          // Deselect
+          node.classList.remove("selected");
+          selectedClue = null;
+          updateTerminalBanner("LEAD CLEAR: Standing by.");
+          return;
+        }
+
+        const firstNode = document.getElementById(selectedClue);
+        firstNode.classList.remove("selected");
+
+        // Link action
+        createLinkLine(selectedClue, clueId);
+
+        // Validate clue pairing
+        checkPairing(selectedClue, clueId);
+
+        selectedClue = null;
+      }
+    }
+
+    function createLinkLine(id1, id2) {
+      const svg = document.getElementById("boardSvg");
+      const n1 = document.getElementById(id1);
+      const n2 = document.getElementById(id2);
+
+      const x1 = n1.offsetLeft + n1.offsetWidth / 2;
+      const y1 = n1.offsetTop + n1.offsetHeight / 2;
+      const x2 = n2.offsetLeft + n2.offsetWidth / 2;
+      const y2 = n2.offsetTop + n2.offsetHeight / 2;
+
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", x1);
+      line.setAttribute("y1", y1);
+      line.setAttribute("x2", x2);
+      line.setAttribute("y2", y2);
+      line.setAttribute("class", "board-line");
+      svg.appendChild(line);
+
+      connectedLines.push({ id1, id2, element: line });
+    }
+
+    function checkPairing(id1, id2) {
+      const isCorrect = correctPairs.some(pair =>
+        (pair[0] === id1 && pair[1] === id2) || (pair[0] === id2 && pair[1] === id1)
+      );
+
+      if (isCorrect) {
+        playClickSound(1400, 0.15);
+        document.getElementById(id1).classList.add("linked");
+        document.getElementById(id2).classList.add("linked");
+
+        updateTerminalBanner("SUCCESS: Correlation identified. New tactical weakpoint files transferred to Systems design tab.");
+
+        // Dynamically highlight or jump to Section 3 (Systems)
+        setTimeout(() => {
+          switchSection('systems');
+          // Pulse the unlocked dive
+          const unlockedSec = document.getElementById("unlockableDeepDive");
+          unlockedSec.style.animation = "pulseGlow 1s infinite alternate";
+        }, 1500);
+      } else {
+        playClickSound(300, 0.2);
+        updateTerminalBanner("ERROR: Non-conclusive match. No strategic connection identified between evidence lines.");
+        // Clear last lines after a brief moment
+        setTimeout(() => {
+          const lastLink = connectedLines.pop();
+          if (lastLink) {
+            lastLink.element.remove();
+          }
+        }, 1000);
+      }
+    }
+
+    function updateTerminalBanner(text) {
+      const banner = document.getElementById("terminalBanner");
+      banner.innerHTML = `<span>TERMINAL</span> ${text}`;
+    }
+
+    // INITIAL POSITIONING OF SVG VIEWPORT LINES & RESIZING CONTROL
+    window.addEventListener('resize', () => {
+      const svg = document.getElementById("boardSvg");
+      svg.innerHTML = ""; // Clear
+      connectedLines.forEach(link => {
+        createLinkLine(link.id1, link.id2);
+      });
+    });
+  </script>
+
+  <style>
+    @keyframes pulseGlow {
+      from { box-shadow: 0 0 5px var(--warning-amber-glow); }
+      to { box-shadow: 0 0 20px var(--warning-amber); }
+    }
+  </style>
+
+</body>
+</html>
