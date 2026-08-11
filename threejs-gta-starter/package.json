@@ -1,0 +1,21 @@
+{
+  "name": "threejs-gta-starter",
+  "version": "1.0.0",
+  "description": "A lightweight, zero-configuration 3D exploration starter template using Three.js.",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx http-server -p 8000"
+  },
+  "keywords": [
+    "threejs",
+    "3d",
+    "gta-inspired",
+    "game-starter",
+    "pointer-lock"
+  ],
+  "author": "Jules",
+  "license": "MIT",
+  "dependencies": {
+    "http-server": "^14.1.1"
+  }
+}
