@@ -1,0 +1,582 @@
+<!--
+=================================================================================
+THREE.JS 3D GTA-INSPIRED GAME DEVELOPMENT STARTER TEMPLATE
+=================================================================================
+Setup & Execution Instructions:
+1. Save this file as `index.html`.
+2. Run a local development web server to handle assets (choose one):
+   - Python 3: `python -m http.server 8000`
+   - Node.js (npx): `npx http-server -p 8000`
+   - VS Code: Use the "Live Server" extension.
+3. Open your browser and navigate to: `http://localhost:8000`
+4. Click on the 3D Sandbox panel to lock the pointer and start exploring!
+=================================================================================
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js 3D GTA-inspired Starter Template</title>
+    <!-- Dark theme boilerplate styling -->
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --accent-color: #38bdf8;
+            --text-color: #e2e8f0;
+            --border-color: #334155;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Blocker overlay when pointer lock is not active */
+        #blocker {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(15, 23, 42, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            cursor: pointer;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        #instructions {
+            color: #fff;
+            user-select: none;
+        }
+
+        #instructions h1 {
+            font-size: 2.2rem;
+            margin-bottom: 1rem;
+            color: var(--accent-color);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #instructions p {
+            color: #fff;
+            font-size: 1.1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .control-keys {
+            display: flex;
+            gap: 0.5rem;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .key-cap {
+            background: #475569;
+            border-bottom: 3px solid #1e293b;
+            border-radius: 4px;
+            color: #fff;
+            padding: 0.4rem 0.8rem;
+            font-weight: bold;
+            font-size: 0.9rem;
+            font-family: monospace;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        button {
+            background-color: var(--accent-color);
+            border: none;
+            padding: 0.75rem 2rem;
+            font-size: 1.1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            color: #000;
+            font-weight: bold;
+            text-transform: uppercase;
+            box-shadow: 0 4px 10px rgba(56, 189, 248, 0.4);
+            transition: transform 0.1s ease;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        /* Diagnostic statistics HUD */
+        #hud {
+            position: absolute;
+            top: 1.5rem;
+            left: 1.5rem;
+            background-color: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 1rem;
+            pointer-events: none;
+            z-index: 5;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.85rem;
+            color: #10b981; /* Terminal Green */
+            width: 280px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+
+        #hud h4 {
+            color: var(--accent-color);
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.25rem;
+            text-transform: uppercase;
+        }
+
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.25rem;
+        }
+
+        .hud-label {
+            color: var(--text-muted);
+        }
+
+        .hud-value {
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .key-indicator-container {
+            display: flex;
+            gap: 0.3rem;
+            margin-top: 0.5rem;
+        }
+
+        .key-indicator {
+            background-color: #334155;
+            color: var(--text-muted);
+            padding: 0.15rem 0.4rem;
+            border-radius: 3px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+
+        .key-indicator.active {
+            background-color: #10b981;
+            color: #000;
+        }
+
+        #error-banner {
+            display: none;
+            position: absolute;
+            top: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #ef4444;
+            color: #fff;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            z-index: 100;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            text-align: center;
+        }
+    </style>
+    <!-- Three.js CDN import with fallback detection -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="handleThreeJsError()"></script>
+</head>
+<body>
+
+    <!-- Error Banner -->
+    <div id="error-banner">
+        ⚠️ Failed to load Three.js library. Please ensure you are connected to the Internet.
+    </div>
+
+    <!-- HUD stats overlay -->
+    <div id="hud">
+        <h4>3D Game Engine HUD</h4>
+        <div class="hud-row">
+            <span class="hud-label">FPS:</span>
+            <span id="hud-fps" class="hud-value">0</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Position X:</span>
+            <span id="hud-pos-x" class="hud-value">0.00</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Position Y:</span>
+            <span id="hud-pos-y" class="hud-value">1.60</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Position Z:</span>
+            <span id="hud-pos-z" class="hud-value">0.00</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Yaw Angle (Y):</span>
+            <span id="hud-rot-y" class="hud-value">0.00°</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Pitch Angle (X):</span>
+            <span id="hud-rot-x" class="hud-value">0.00°</span>
+        </div>
+        <div class="hud-row">
+            <span class="hud-label">Pointer Lock:</span>
+            <span id="hud-lock" class="hud-value" style="color: #ef4444;">Unlocked</span>
+        </div>
+
+        <div class="hud-row" style="margin-top: 0.5rem; border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
+            <span class="hud-label">Active Inputs:</span>
+        </div>
+        <div class="key-indicator-container">
+            <span id="key-W" class="key-indicator">W</span>
+            <span id="key-A" class="key-indicator">A</span>
+            <span id="key-S" class="key-indicator">S</span>
+            <span id="key-D" class="key-indicator">D</span>
+            <span id="key-Shift" class="key-indicator" style="font-size: 0.65rem; padding: 0.2rem 0.3rem;">SHIFT</span>
+        </div>
+    </div>
+
+    <!-- Click to play overlay blocker -->
+    <div id="blocker">
+        <div id="instructions">
+            <h1>3D GTA Sandbox Template</h1>
+            <p>A lightweight, zero-configuration 3D player exploration template using Three.js.</p>
+            <div class="control-keys">
+                <span class="key-cap">W</span>
+                <span class="key-cap">A</span>
+                <span class="key-cap">S</span>
+                <span class="key-cap">D</span>
+            </div>
+            <p style="font-size: 0.95rem; color: var(--text-muted); margin-bottom: 2rem;">
+                <strong>WASD</strong> to Move | <strong>Mouse</strong> to Look | <strong>Hold Shift</strong> to Sprint<br>
+                Press <strong>ESC</strong> to unlock mouse cursor.
+            </p>
+            <button id="play-button">Click to Explore</button>
+        </div>
+    </div>
+
+    <!-- Viewport Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <script>
+        // Error fallback execution
+        function handleThreeJsError() {
+            document.getElementById('error-banner').style.display = 'block';
+            console.error("Three.js dependency load failed.");
+        }
+
+        if (typeof THREE === 'undefined') {
+            handleThreeJsError();
+        } else {
+            window.addEventListener('DOMContentLoaded', initApp);
+        }
+
+        function initApp() {
+            console.log("Initializing standalone 3D engine...");
+
+            // ---------------------------------------------------------
+            // 1. ENGINE CONFIGURATION & SCENE SETUP
+            // ---------------------------------------------------------
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            // Initialize Scene
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a); // Slate-900 background
+            scene.fog = new THREE.FogExp2(0x0f172a, 0.015); // Fog hides distant rendering edges
+
+            // Initialize Camera (First-person average height setting)
+            const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
+            const PLAYER_HEIGHT = 1.6; // average eye level height in meters
+            camera.position.set(0, PLAYER_HEIGHT, 0);
+
+            // Initialize Renderer
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap at 2 for performance scaling
+            renderer.setSize(width, height);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Beautiful softer shadow maps
+            container.appendChild(renderer.domElement);
+
+            // Add Standard Lights (Ambient + Directional Sunlight)
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfffbeb, 0.8);
+            sunLight.position.set(20, 40, 20);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 1024;
+            sunLight.shadow.mapSize.height = 1024;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 150;
+            const d = 50;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+
+            // ---------------------------------------------------------
+            // 2. STAGE/ENVIRONMENT GEOMETRY SETUP
+            // ---------------------------------------------------------
+            // Floor plane flat mesh
+            const groundSize = 300;
+            const groundGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
+            const groundMaterial = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2; // Lie flat
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Procedural grid helper lines overlay
+            const gridHelper = new THREE.GridHelper(groundSize, 150, 0x38bdf8, 0x334155);
+            gridHelper.position.y = 0.01; // Avoid z-fighting flicker
+            scene.add(gridHelper);
+
+            // Scatter several procedural box buildings around the world for spatial reference
+            const buildings = [];
+            const buildingColors = [0xec4899, 0xf43f5e, 0x8b5cf6, 0x3b82f6, 0x10b981];
+
+            for (let i = 0; i < 40; i++) {
+                const bWidth = 4 + Math.random() * 6;
+                const bHeight = 10 + Math.random() * 25;
+                const bDepth = 4 + Math.random() * 6;
+                const geom = new THREE.BoxGeometry(bWidth, bHeight, bDepth);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: buildingColors[Math.floor(Math.random() * buildingColors.length)],
+                    roughness: 0.4,
+                    metalness: 0.1
+                });
+                const bMesh = new THREE.Mesh(geom, mat);
+
+                // Ensure buildings generate outside of the spawn area
+                let posX, posZ;
+                do {
+                    posX = (Math.random() - 0.5) * 160;
+                    posZ = (Math.random() - 0.5) * 160;
+                } while (Math.abs(posX) < 15 && Math.abs(posZ) < 15);
+
+                bMesh.position.set(posX, bHeight / 2, posZ);
+                bMesh.castShadow = true;
+                bMesh.receiveShadow = true;
+                scene.add(bMesh);
+                buildings.push(bMesh);
+            }
+
+            // ---------------------------------------------------------
+            // 3. POINTER LOCK & KEYBOARD STATE SYSTEMS
+            // ---------------------------------------------------------
+            const blocker = document.getElementById('blocker');
+            const hudLock = document.getElementById('hud-lock');
+
+            blocker.addEventListener('click', () => {
+                container.requestPointerLock();
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                if (document.pointerLockElement === container) {
+                    blocker.style.display = 'none';
+                    hudLock.textContent = "Locked";
+                    hudLock.style.color = "#10b981";
+                } else {
+                    blocker.style.display = 'flex';
+                    hudLock.textContent = "Unlocked";
+                    hudLock.style.color = "#ef4444";
+                }
+            });
+
+            // Dictionary state machine tracks active user keys pressed
+            const keysPressed = {
+                KeyW: false,
+                KeyA: false,
+                KeyS: false,
+                KeyD: false,
+                ShiftLeft: false
+            };
+
+            document.addEventListener('keydown', (e) => {
+                const code = e.code;
+                if (code in keysPressed) {
+                    keysPressed[code] = true;
+                    updateHUDKey(code, true);
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                const code = e.code;
+                if (code in keysPressed) {
+                    keysPressed[code] = false;
+                    updateHUDKey(code, false);
+                }
+            });
+
+            function updateHUDKey(code, active) {
+                let id = null;
+                if (code === 'KeyW') id = 'key-W';
+                if (code === 'KeyA') id = 'key-A';
+                if (code === 'KeyS') id = 'key-S';
+                if (code === 'KeyD') id = 'key-D';
+                if (code === 'ShiftLeft') id = 'key-Shift';
+
+                if (id) {
+                    const el = document.getElementById(id);
+                    if (active) el.classList.add('active');
+                    else el.classList.remove('active');
+                }
+            }
+
+            // ---------------------------------------------------------
+            // 4. MOUSE CAMERA ROTATION CONTROL (Euler pitch/yaw)
+            // ---------------------------------------------------------
+            let yawRotation = 0;
+            let pitchRotation = 0;
+            const MOUSE_SENSITIVITY = 0.0022; // Mouse look speed scaler
+
+            document.addEventListener('mousemove', (event) => {
+                if (document.pointerLockElement !== container) return;
+
+                const deltaX = event.movementX || 0;
+                const deltaY = event.movementY || 0;
+
+                yawRotation -= deltaX * MOUSE_SENSITIVITY;
+                pitchRotation -= deltaY * MOUSE_SENSITIVITY;
+
+                // Clamp pitch to avoid screen flipping upside down
+                const maxPitch = Math.PI / 2.1; // ~85 degrees
+                pitchRotation = Math.max(-maxPitch, Math.min(maxPitch, pitchRotation));
+
+                camera.rotation.order = 'YXZ'; // Yaw (Y-axis) rotation before Pitch (X-axis)
+                camera.rotation.set(pitchRotation, yawRotation, 0);
+
+                // Update rot UI display
+                document.getElementById('hud-rot-y').textContent = (yawRotation * (180 / Math.PI)).toFixed(1) + '°';
+                document.getElementById('hud-rot-x').textContent = (pitchRotation * (180 / Math.PI)).toFixed(1) + '°';
+            });
+
+            // ---------------------------------------------------------
+            // 5. PHYSICS & MOVEMENT LOGIC
+            // ---------------------------------------------------------
+            const ACCELERATION = 45.0; // Acceleration constant
+            const DECELERATION_DAMPING = 8.5; // Damping/friction scaler
+            const NORMAL_MAX_SPEED = 7.0; // Walk speed limit
+            const SPRINT_MAX_SPEED = 14.0; // Sprint speed limit
+
+            const playerVelocity = new THREE.Vector3();
+
+            // ---------------------------------------------------------
+            // 6. GAME LOOP (Maintain smooth 60 FPS)
+            // ---------------------------------------------------------
+            let lastTime = performance.now();
+            let fpsFrames = 0;
+            let fpsLastReset = lastTime;
+
+            function gameLoop(currentTime) {
+                requestAnimationFrame(gameLoop);
+
+                let dt = (currentTime - lastTime) / 1000; // in seconds
+                lastTime = currentTime;
+
+                if (dt > 0.1) dt = 0.1; // limit lag spikes impact
+
+                // Calculate frame FPS count
+                fpsFrames++;
+                if (currentTime > fpsLastReset + 1000) {
+                    const currentFps = Math.round((fpsFrames * 1000) / (currentTime - fpsLastReset));
+                    document.getElementById('hud-fps').textContent = currentFps;
+                    fpsFrames = 0;
+                    fpsLastReset = currentTime;
+                }
+
+                if (document.pointerLockElement === container) {
+                    // Apply movement damping/friction simulation
+                    playerVelocity.x -= playerVelocity.x * DECELERATION_DAMPING * dt;
+                    playerVelocity.z -= playerVelocity.z * DECELERATION_DAMPING * dt;
+
+                    // Fetch active movement input direction
+                    const moveDirection = new THREE.Vector3();
+                    if (keysPressed.KeyW) moveDirection.z -= 1;
+                    if (keysPressed.KeyS) moveDirection.z += 1;
+                    if (keysPressed.KeyA) moveDirection.x -= 1;
+                    if (keysPressed.KeyD) moveDirection.x += 1;
+                    moveDirection.normalize(); // Avoid fast diagonal travel velocities
+
+                    const maxSpeed = keysPressed.ShiftLeft ? SPRINT_MAX_SPEED : NORMAL_MAX_SPEED;
+
+                    if (moveDirection.lengthSq() > 0) {
+                        // Project local move directions along camera's current Horizontal Heading matrix (Yaw)
+                        const yawRotationMatrix = new THREE.Matrix4().makeRotationY(yawRotation);
+                        const worldDirection = moveDirection.applyMatrix4(yawRotationMatrix);
+
+                        // Adjust velocities based on direction and acceleration scalar
+                        playerVelocity.x += worldDirection.x * ACCELERATION * dt;
+                        playerVelocity.z += worldDirection.z * ACCELERATION * dt;
+                    }
+
+                    // Constrain maximum horizontal speed
+                    const currentHorizontalSpeed = Math.sqrt(playerVelocity.x * playerVelocity.x + playerVelocity.z * playerVelocity.z);
+                    if (currentHorizontalSpeed > maxSpeed) {
+                        const ratio = maxSpeed / currentHorizontalSpeed;
+                        playerVelocity.x *= ratio;
+                        playerVelocity.z *= ratio;
+                    }
+
+                    // Adjust camera placement coords
+                    camera.position.x += playerVelocity.x * dt;
+                    camera.position.z += playerVelocity.z * dt;
+
+                    // Prevent falling off the environment boundary (AABB boundary limits)
+                    const boundarySize = (groundSize / 2) - 1.5;
+                    camera.position.x = Math.max(-boundarySize, Math.min(boundarySize, camera.position.x));
+                    camera.position.z = Math.max(-boundarySize, Math.min(boundarySize, camera.position.z));
+                    camera.position.y = PLAYER_HEIGHT; // Hard horizontal snap constraint
+
+                    // Update UI HUD coords values
+                    document.getElementById('hud-pos-x').textContent = camera.position.x.toFixed(2);
+                    document.getElementById('hud-pos-y').textContent = camera.position.y.toFixed(2);
+                    document.getElementById('hud-pos-z').textContent = camera.position.z.toFixed(2);
+                }
+
+                renderer.render(scene, camera);
+            }
+
+            requestAnimationFrame(gameLoop);
+
+            // ---------------------------------------------------------
+            // 7. RESPONSIVE VIEWPORT RESIZING
+            // ---------------------------------------------------------
+            window.addEventListener('resize', () => {
+                const newWidth = container.clientWidth;
+                const newHeight = container.clientHeight;
+
+                camera.aspect = newWidth / newHeight;
+                camera.updateProjectionMatrix();
+
+                renderer.setSize(newWidth, newHeight);
+                console.log(`Standalone Viewport size: ${newWidth}x${newHeight}`);
+            });
+        }
+    </script>
+</body>
+</html>
