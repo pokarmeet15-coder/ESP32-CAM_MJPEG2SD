@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D GTA Game Starter Project</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Pointer Lock Click Cover Blocker -->
+    <div id="blocker">
+        <div id="instructions">
+            <h3>Click to Play</h3>
+            <p>
+                <strong>W, A, S, D</strong> - Move Player<br>
+                <strong>MOUSE</strong> - Look Around<br>
+                <strong>ESC</strong> - Pause & Release Mouse
+            </p>
+        </div>
+    </div>
+
+    <!-- Live HUD Overlay -->
+    <div id="hud">
+        <h4>Diagnostic HUD</h4>
+        <div class="hud-row"><span>FPS:</span><span id="fps-val">0</span></div>
+        <div class="hud-row"><span>X:</span><span id="pos-x">0.00</span></div>
+        <div class="hud-row"><span>Y:</span><span id="pos-y">1.60</span></div>
+        <div class="hud-row"><span>Z:</span><span id="pos-z">0.00</span></div>
+        <div class="hud-row"><span>Velocity:</span><span id="vel-z">0.00</span></div>
+        <div class="hud-row"><span>Status:</span><span id="p-lock">Paused</span></div>
+    </div>
+
+    <!-- Three.js Render Target Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- CDN fallbacks or direct ESM importing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="js/engine.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
