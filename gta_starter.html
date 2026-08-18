@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+WEB-BASED 3D GTA-INSPIRED GAME DEVELOPMENT SETUP GUIDE & STARTER TEMPLATE
+================================================================================
+
+1. PROJECT INITIALIZATION & FOLDER LAYOUT
+--------------------------------------------------------------------------------
+Recommended Directory Structure for Scalable 3D Web Development:
+
+  my-3d-gta-game/
+  │
+  ├── index.html               # Main entry point (this file)
+  ├── package.json             # (Optional) Node/npm dependencies & scripts
+  │
+  ├── assets/                  # Game assets directory
+  │   ├── models/              # 3D models (.gltf, .glb, .obj)
+  │   ├── textures/            # Image textures (.jpg, .png)
+  │   └── audio/               # Sound effects & music (.mp3, .ogg)
+  │
+  └── src/                     # Source code directory
+      ├── core/                # Core engine setup
+      │   ├── Engine.js        # Three.js setup & renderer config
+      │   ├── Loop.js          # Game loop & delta-time clock
+      │   └── Camera.js        # Player camera setup
+      │
+      ├── entities/            # Game entities
+      │   ├── Player.js        # Player entity & movement logic
+      │   └── Environment.js   # Ground, lighting, world geometry
+      │
+      ├── input/               # Input management
+      │   ├── Keyboard.js      # Key bindings & state tracking
+      │   └── Mouse.js         # Pointer lock & camera pitch/yaw
+      │
+      └── utils/               # Helper utilities & debug tools
+          └── Logger.js        # Framerate & performance monitoring
+
+HOW TO RUN THIS PROJECT:
+--------------------------------------------------------------------------------
+Option A: Python Built-in HTTP Server (Zero Installation required)
+  1. Open a terminal/command prompt in the project root directory.
+  2. Run: python3 -m http.server 8000
+     (Or for Python 2: python -m SimpleHTTPServer 8000)
+  3. Open your browser and navigate to: http://localhost:8000
+
+Option B: Node.js http-server
+  1. Run: npx http-server -p 8000
+  2. Open your browser and navigate to: http://localhost:8000
+
+Option C: VS Code Live Server
+  1. Install the "Live Server" extension in Visual Studio Code.
+  2. Right-click index.html and select "Open with Live Server".
+
+================================================================================
+2. ENGINE CONFIGURATION & KEY 3D CONCEPTS
+================================================================================
+- SCENE: The 3D container holding all objects, lights, and cameras.
+- CAMERA: Represents the viewer's point of view in 3D space. PerspectiveCamera
+  uses a field-of-view (FOV), aspect ratio, near plane, and far plane.
+- RENDERER: Uses WebGL to draw the 3D scene onto a 2D HTML <canvas>.
+- LIGHTING: Ambient light provides global base illumination; Directional light
+  simulates sun/moonlight and casts realistic shadows.
+
+================================================================================
+3. GAME LOOP ARCHITECTURE
+================================================================================
+The game loop runs every frame (~60 FPS) in three strict, sequential stages:
+  1. INPUT STAGE: Sample user inputs (WASD state, mouse movement).
+  2. UPDATE/PHYSICS STAGE: Calculate delta time, update velocity, apply friction,
+     move player camera, update boundaries/collisions.
+  3. RENDER STAGE: Draw the updated scene to the canvas using WebGLRenderer.
+
+================================================================================
+4. INPUT HANDLING & CAMERA CONTROLS
+================================================================================
+- MOUSE LOOK: Uses the HTML5 Pointer Lock API for continuous full-screen mouse
+  tracking. Yaw rotates around the world Y-axis (left/right), Pitch rotates around
+  the camera X-axis (up/down).
+- GIMBAL LOCK PREVENTION: Pitch is strictly clamped between -89 degrees and +89
+  degrees to prevent the camera from flipping over upside down.
+- ACCELERATION & DAMPING: WASD keys apply acceleration force to current velocity.
+  Damping/friction smoothly decelerates movement when keys are released.
+
+================================================================================
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D GTA Starter Engine - Three.js</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #111;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* Instructions Overlay / Pointer Lock Prompt */
+        #blocker {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.75);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #ffffff;
+            text-align: center;
+            cursor: pointer;
+            z-index: 10;
+            transition: opacity 0.3s ease;
+        }
+
+        #instructions {
+            background: rgba(20, 20, 30, 0.85);
+            padding: 30px 40px;
+            border-radius: 12px;
+            border: 1px solid #444;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            max-width: 500px;
+        }
+
+        #instructions h1 {
+            font-size: 28px;
+            margin-bottom: 15px;
+            color: #00ffcc;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        #instructions p {
+            font-size: 15px;
+            line-height: 1.6;
+            margin-bottom: 10px;
+            color: #ddd;
+        }
+
+        .key-badge {
+            background: #333;
+            border: 1px solid #666;
+            padding: 2px 8px;
+            border-radius: 4px;
+            color: #fff;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        /* HUD / FPS Overlay */
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            color: #00ffcc;
+            font-family: monospace;
+            font-size: 14px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 6px;
+            border: 1px solid rgba(0, 255, 204, 0.3);
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* Error Banner Display */
+        #error-display {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #330000;
+            color: #ff6666;
+            border: 2px solid #ff0000;
+            padding: 25px;
+            border-radius: 8px;
+            max-width: 600px;
+            z-index: 100;
+            font-family: sans-serif;
+        }
+    </style>
+
+    <!-- Import Three.js with fallback error handling -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <!-- Click to Play Overlay -->
+    <div id="blocker">
+        <div id="instructions">
+            <h1>3D GTA Engine</h1>
+            <p>Click anywhere to enter the 3D world</p>
+            <br>
+            <p><span class="key-badge">W</span> <span class="key-badge">A</span> <span class="key-badge">S</span> <span class="key-badge">D</span> : Move Forward / Left / Backward / Right</p>
+            <p><span class="key-badge">Mouse</span> : Look Around (360° Pitch / Yaw)</p>
+
+            <p><span class="key-badge">ESC</span> : Release Pointer Lock</p>
+        </div>
+    </div>
+
+    <!-- HUD Overlay for Performance Monitoring -->
+    <div id="hud">
+        FPS: <span id="fps-val">0</span> | Position: <span id="pos-val">X: 0.0, Y: 1.7, Z: 0.0</span>
+    </div>
+
+    <!-- Error Display Box -->
+    <div id="error-display">
+        <h2 style="margin-bottom: 10px;">Initialization Failure</h2>
+        <p id="error-message">An error occurred while loading the 3D engine.</p>
+    </div>
+
+    <script>
+        // Check if Three.js library loaded properly
+        if (typeof THREE === 'undefined') {
+            showError('Failed to load Three.js library from CDN. Please check your internet connection or local files.');
+        } else {
+            window.addEventListener('DOMContentLoaded', initGame);
+        }
+
+        // Error display utility function
+        function showError(msg) {
+            console.error('[Engine Error]', msg);
+            const errBox = document.getElementById('error-display');
+            const errTxt = document.getElementById('error-message');
+            if (errBox && errTxt) {
+                errTxt.innerText = msg;
+                errBox.style.display = 'block';
+            }
+            const blocker = document.getElementById('blocker');
+            if (blocker) blocker.style.display = 'none';
+        }
+
+        // Global Variables
+        let scene, camera, renderer;
+        let clock;
+        let blocker, fpsValElement, posValElement;
+
+        // Player Parameters & Physics Config
+        const PLAYER_HEIGHT = 1.7; // Eyes height in meters above ground
+        const ACCELERATION = 45.0; // Acceleration force in m/s²
+        const DAMPING = 10.0;       // Damping/friction coefficient
+        const MAX_SPEED = 12.0;    // Max speed cap in m/s
+
+        const playerState = {
+            position: new THREE.Vector3(0, PLAYER_HEIGHT, 0),
+            velocity: new THREE.Vector3(0, 0, 0),
+            pitch: 0, // Vertical camera rotation angle in radians
+            yaw: 0,   // Horizontal camera rotation angle in radians
+            mouseSensitivity: 0.0022
+        };
+
+        // Keyboard State Tracking Map
+        const keysPressed = {
+            KeyW: false,
+            KeyA: false,
+            KeyS: false,
+            KeyD: false,
+            ArrowUp: false,
+            ArrowLeft: false,
+            ArrowDown: false,
+            ArrowRight: false
+        };
+
+        // Pointer Lock State
+        let isPointerLocked = false;
+
+        // FPS Monitoring Variables
+        let frameCount = 0;
+        let lastFpsUpdate = 0;
+
+        /**
+         * INITIALIZATION FUNCTION
+         * Sets up Three.js engine, environment, lighting, input bindings, and starts loop.
+         */
+        function initGame() {
+            try {
+                console.log('[Engine] Initializing 3D GTA Engine Setup...');
+
+                // Cache UI DOM elements
+                blocker = document.getElementById('blocker');
+                fpsValElement = document.getElementById('fps-val');
+                posValElement = document.getElementById('pos-val');
+
+                // 1. SCENE SETUP
+                // The Scene holds all 3D mesh objects, lights, and helpers
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x87ceeb); // Daylight sky blue color
+                scene.fog = new THREE.FogExp2(0x87ceeb, 0.015); // Realistic atmospheric depth fog
+
+                // 2. CAMERA SETUP
+                // PerspectiveCamera parameters: Field of View (75°), Aspect Ratio, Near Clipping, Far Clipping
+                const aspect = window.innerWidth / window.innerHeight;
+                camera = new THREE.PerspectiveCamera(75, aspect, 0.1, 1000);
+                camera.rotation.order = 'YXZ'; // Set Euler rotation order to prevent gimbal lock
+                camera.position.copy(playerState.position);
+
+                // 3. RENDERER SETUP
+                // WebGLRenderer converts 3D scene math into screen pixels
+                renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                // Cap pixel ratio to 2 to maintain 60 FPS performance on high-DPI (Retina) displays
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft shadow edges
+
+                const container = document.getElementById('game-container');
+                container.appendChild(renderer.domElement);
+
+                // 4. LIGHTING CONFIGURATION
+                // Ambient Light provides base indirect daylight so unlit surfaces aren't completely black
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+                scene.add(ambientLight);
+
+                // Directional Light simulates direct sunlight with shadow casting
+                const sunLight = new THREE.DirectionalLight(0xffffff, 0.9);
+                sunLight.position.set(50, 100, 50);
+                sunLight.castShadow = true;
+                // Optimize shadow map resolution for performance and crisp shadow visuals
+                sunLight.shadow.mapSize.width = 2048;
+                sunLight.shadow.mapSize.height = 2048;
+                sunLight.shadow.camera.near = 0.5;
+                sunLight.shadow.camera.far = 250;
+                const d = 40;
+                sunLight.shadow.camera.left = -d;
+                sunLight.shadow.camera.right = d;
+                sunLight.shadow.camera.top = d;
+                sunLight.shadow.camera.bottom = -d;
+                scene.add(sunLight);
+
+                // 5. ENVIRONMENT SETUP (Ground Plane, Grid, & Obstacle Blocks)
+                setupEnvironment();
+
+                // 6. EVENT LISTENERS & INPUT HANDLERS
+                setupInputHandlers();
+
+                // Clock for measuring exact delta time between frames
+                clock = new THREE.Clock();
+
+                // Window Resize Handling
+                window.addEventListener('resize', onWindowResize, false);
+
+                console.log('[Engine] Initialization complete. Starting game loop...');
+
+                // 7. START GAME LOOP
+                requestAnimationFrame(gameLoop);
+
+            } catch (err) {
+                showError('WebGL initialization failed: ' + err.message);
+            }
+        }
+
+        /**
+         * ENVIRONMENT CREATION
+         * Adds a ground plane, grid overlay, and visual reference objects.
+         */
+        function setupEnvironment() {
+            // Ground Plane Texture/Geometry
+            const groundSize = 300;
+            const groundGeometry = new THREE.PlaneGeometry(groundSize, groundSize);
+            const groundMaterial = new THREE.MeshStandardMaterial({
+                color: 0x3a5f0b, // Grass green tone
+                roughness: 0.8,
+                metalness: 0.1
+            });
+
+            const groundMesh = new THREE.Mesh(groundGeometry, groundMaterial);
+            groundMesh.rotation.x = -Math.PI / 2; // Rotate flat onto XZ plane
+            groundMesh.receiveShadow = true;
+            scene.add(groundMesh);
+
+            // Visual Grid Helper overlay for depth & scale reference
+            const gridHelper = new THREE.GridHelper(groundSize, 60, 0xffffff, 0x446622);
+            gridHelper.position.y = 0.01; // Slightly elevated to prevent z-fighting
+            scene.add(gridHelper);
+
+            // Add visual reference blocks around origin to build a mini test town
+            const cubeGeometry = new THREE.BoxGeometry(2, 4, 2);
+            const colors = [0xe74c3c, 0x3498db, 0xf1c40f, 0x9b59b6, 0x1abc9c];
+
+            for (let i = 0; i < 25; i++) {
+                const color = colors[i % colors.length];
+                const cubeMaterial = new THREE.MeshStandardMaterial({ color: color, roughness: 0.4 });
+                const cube = new THREE.Mesh(cubeGeometry, cubeMaterial);
+
+                // Scatter cubes around scene
+                const angle = (i / 25) * Math.PI * 2;
+                const radius = 15 + (i % 5) * 8;
+                cube.position.x = Math.cos(angle) * radius;
+                cube.position.z = Math.sin(angle) * radius;
+                cube.position.y = 2; // Bottom resting on ground (height=4, y=2)
+                cube.castShadow = true;
+                cube.receiveShadow = true;
+                scene.add(cube);
+            }
+        }
+
+        /**
+         * INPUT & POINTER LOCK EVENT LISTENERS
+         */
+        function setupInputHandlers() {
+            // Pointer Lock Activation on Blocker Click
+            blocker.addEventListener('click', () => {
+                document.body.requestPointerLock();
+            });
+
+            // Monitor Pointer Lock Change Events
+            document.addEventListener('pointerlockchange', () => {
+                if (document.pointerLockElement === document.body) {
+                    isPointerLocked = true;
+                    blocker.style.display = 'none';
+                    console.log('[Input] Pointer Lock enabled.');
+                } else {
+                    isPointerLocked = false;
+                    blocker.style.display = 'flex';
+                    console.log('[Input] Pointer Lock disabled.');
+                }
+            });
+
+            // Pointer Lock Error Handling
+            document.addEventListener('pointerlockerror', () => {
+                console.error('[Input] Pointer Lock Error encountered.');
+            });
+
+            // Keyboard Press Handlers
+            document.addEventListener('keydown', (e) => {
+                if (keysPressed.hasOwnProperty(e.code)) {
+                    keysPressed[e.code] = true;
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                if (keysPressed.hasOwnProperty(e.code)) {
+                    keysPressed[e.code] = false;
+                }
+            });
+
+            // Mouse Movement Handler for Camera Pitch/Yaw Controls
+            document.addEventListener('mousemove', (e) => {
+                if (!isPointerLocked) return;
+
+                // Mouse movement deltas
+                const movementX = e.movementX || 0;
+                const movementY = e.movementY || 0;
+
+                // Calculate horizontal yaw (around world Y axis)
+                playerState.yaw -= movementX * playerState.mouseSensitivity;
+
+                // Calculate vertical pitch (around camera X axis)
+                playerState.pitch -= movementY * playerState.mouseSensitivity;
+
+                // GIMBAL LOCK PREVENTION: Clamp pitch between -89° and +89° (-1.55 to +1.55 radians)
+                const maxPitch = Math.PI / 2 - 0.02; // ~88.8 degrees
+                playerState.pitch = Math.max(-maxPitch, Math.min(maxPitch, playerState.pitch));
+            });
+        }
+
+        /**
+         * WINDOW RESIZE HANDLER
+         * Keeps viewport aspect ratio and renderer dimensions synchronized.
+         */
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /**
+         * STABLE GAME LOOP ARCHITECTURE
+         * Executed continuously via requestAnimationFrame.
+         * Sequence: 1. Input/Physics Update -> 2. Camera Sync -> 3. Render -> 4. Performance Logging
+         */
+        function gameLoop(timestamp) {
+            requestAnimationFrame(gameLoop);
+
+            // Get frame delta time in seconds (clamped to max 0.1s to prevent huge physics jumps on frame lag)
+            const delta = Math.min(clock.getDelta(), 0.1);
+
+            // 1. UPDATE PHYSICS & MOVEMENT LOGIC
+            updatePhysics(delta);
+
+            // 2. SYNCHRONIZE CAMERA ROTATION & POSITION
+            // Set camera Euler rotation from pitch and yaw
+            camera.rotation.x = playerState.pitch;
+            camera.rotation.y = playerState.yaw;
+            camera.position.copy(playerState.position);
+
+            // 3. RENDER SCENE
+            renderer.render(scene, camera);
+
+            // 4. MONITOR FRAME RATE & HUD INFORMATION
+            updateFPS(timestamp);
+        }
+
+        /**
+         * PHYSICS & VELOCITY-BASED MOVEMENT UPDATE
+         * Applies continuous acceleration based on input state, applies friction damping,
+         * and integrates velocity into position.
+         */
+        function updatePhysics(delta) {
+            if (delta <= 0) return;
+
+            // Determine local movement directional vectors based on key presses
+            const forwardInput = (keysPressed.KeyW || keysPressed.ArrowUp ? 1 : 0) - (keysPressed.KeyS || keysPressed.ArrowDown ? 1 : 0);
+            const sideInput = (keysPressed.KeyD || keysPressed.ArrowRight ? 1 : 0) - (keysPressed.KeyA || keysPressed.ArrowLeft ? 1 : 0);
+
+            // Calculate directional unit vectors relative to player's horizontal yaw facing
+            const forwardVector = new THREE.Vector3(-Math.sin(playerState.yaw), 0, -Math.cos(playerState.yaw));
+            const sideVector = new THREE.Vector3(Math.cos(playerState.yaw), 0, -Math.sin(playerState.yaw));
+
+            // Desired acceleration vector
+            const accelVector = new THREE.Vector3();
+            if (forwardInput !== 0) accelVector.addScaledVector(forwardVector, forwardInput);
+            if (sideInput !== 0) accelVector.addScaledVector(sideVector, sideInput);
+
+            if (accelVector.lengthSq() > 0) {
+                accelVector.normalize();
+                // Apply acceleration force
+                playerState.velocity.addScaledVector(accelVector, ACCELERATION * delta);
+            }
+
+            // Apply realistic drag/damping to smooth out stop motion
+            playerState.velocity.x -= playerState.velocity.x * DAMPING * delta;
+            playerState.velocity.z -= playerState.velocity.z * DAMPING * delta;
+
+            // Clamp max horizontal speed
+            const speed = Math.sqrt(playerState.velocity.x * playerState.velocity.x + playerState.velocity.z * playerState.velocity.z);
+            if (speed > MAX_SPEED) {
+                const ratio = MAX_SPEED / speed;
+                playerState.velocity.x *= ratio;
+                playerState.velocity.z *= ratio;
+            }
+
+            // Integrate velocity into position (X and Z ground movement)
+            playerState.position.x += playerState.velocity.x * delta;
+            playerState.position.z += playerState.velocity.z * delta;
+
+            // Enforce constant ground height for camera (Y-axis)
+            playerState.position.y = PLAYER_HEIGHT;
+        }
+
+        /**
+         * HUD PERFORMANCE MONITOR
+         * Calculates FPS and updates position display once per second.
+         */
+        function updateFPS(now) {
+            frameCount++;
+            if (now - lastFpsUpdate >= 1000) {
+                const fps = Math.round((frameCount * 1000) / (now - lastFpsUpdate));
+                if (fpsValElement) fpsValElement.innerText = fps;
+                if (posValElement) {
+                    const p = playerState.position;
+                    posValElement.innerText = `X: ${p.x.toFixed(1)}, Y: ${p.y.toFixed(1)}, Z: ${p.z.toFixed(1)}`;
+                }
+                frameCount = 0;
+                lastFpsUpdate = now;
+            }
+        }
+    </script>
+</body>
+</html>
