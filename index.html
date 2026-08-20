@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D GTA Exploration Game Starter - Three.js</title>
+
+    <!--
+    ================================================================================
+    3D GTA-INSPIRED GAME STARTER TEMPLATE (THREE.JS)
+    ================================================================================
+    SETUP INSTRUCTIONS:
+    1. Open a terminal in the directory containing this 'index.html' file.
+    2. Run a simple local HTTP server:
+       - Python 3:    `python -m http.server 8000`  (or `python3 -m http.server 8000`)
+       - Node.js/npx: `npx http-server -p 8000`
+    3. Open your web browser and navigate to: http://localhost:8000
+    4. Click anywhere on the screen to lock the mouse pointer and begin exploring!
+
+    CONTROLS:
+    - W / A / S / D  : Move Forward / Left / Backward / Right
+    - Mouse Movement : Look around (Pitch and Yaw camera rotation)
+    - ESC            : Release pointer lock / Pause game
+
+    PROJECT STRUCTURE:
+    gta-3d-starter/
+    ├── index.html            (Complete standalone entry point containing setup & code)
+    └── README.md             (Optional documentation and architecture guide)
+    ================================================================================
+    -->
+
+    <style>
+        /* Reset and full-viewport canvas styling */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0d1117;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #ffffff;
+        }
+
+        #game-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Overlay for Pointer Lock Prompt / Pause Screen */
+        #blocker {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(10, 14, 23, 0.82);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            transition: opacity 0.2s ease-in-out;
+        }
+
+        #instructions {
+            text-align: center;
+            padding: 30px 40px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            max-width: 500px;
+        }
+
+        #instructions h1 {
+            font-size: 28px;
+            margin-bottom: 15px;
+            color: #4facfe;
+            letter-spacing: 1px;
+        }
+
+        #instructions p {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #d1d5db;
+            margin-bottom: 20px;
+        }
+
+        .key-badge {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-weight: bold;
+            color: #ffffff;
+        }
+
+        .start-btn {
+            display: inline-block;
+            padding: 12px 28px;
+            background: linear-gradient(135deg, #00f2fe 0%, #4facfe 100%);
+            color: #000;
+            font-weight: bold;
+            border-radius: 6px;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        /* Heads-Up Display (HUD) */
+        #hud {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            z-index: 5;
+            pointer-events: none;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 14px;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #hud div {
+            margin-bottom: 4px;
+        }
+
+        #hud div:last-child {
+            margin-bottom: 0;
+        }
+
+        .hud-value {
+            color: #00ffcc;
+            font-weight: bold;
+        }
+
+        /* Center Crosshair */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 8px;
+            height: 8px;
+            background-color: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(0, 0, 0, 0.5);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* Error Modal for WebGL or Script load failure */
+        #error-modal {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #1a0000;
+            color: #ff6b6b;
+            z-index: 100;
+            padding: 40px;
+            font-family: sans-serif;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- WebGL Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Crosshair for First-Person Aiming -->
+    <div id="crosshair"></div>
+
+    <!-- Heads-Up Display (HUD) -->
+    <div id="hud">
+        <div>FPS: <span id="fps-val" class="hud-value">60</span></div>
+        <div>Frame Time: <span id="frametime-val" class="hud-value">16.6 ms</span></div>
+        <div>Pos (X,Y,Z): <span id="pos-val" class="hud-value">0.0, 1.6, 0.0</span></div>
+        <div>Vel (m/s): <span id="vel-val" class="hud-value">0.0</span></div>
+    </div>
+
+    <!-- Blocker / Click to Play Overlay -->
+    <div id="blocker">
+        <div id="instructions">
+            <h1>3D GTA EXPLORER</h1>
+            <p>
+                A high-performance 3D First-Person Exploration Engine built with Three.js.<br><br>
+                <strong>Controls:</strong><br>
+                <span class="key-badge">W</span> <span class="key-badge">A</span> <span class="key-badge">S</span> <span class="key-badge">D</span> to Move<br>
+                <span class="key-badge">MOUSE</span> to Look around<br>
+                <span class="key-badge">SHIFT</span> to Sprint
+            </p>
+            <div class="start-btn">Click to Play</div>
+        </div>
+    </div>
+
+    <!-- Error Overlay -->
+    <div id="error-modal">
+        <h2>Initialization Error</h2>
+        <p id="error-text">Failed to load Three.js or initialize WebGL context.</p>
+    </div>
+
+    <!-- ES6 Module Game Script -->
+    <script type="module">
+        // Import Three.js module from CDN
+        import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+        /**
+         * GLOBAL CONFIGURATION & PARAMETERS
+         * Centralized game parameters for easy tuning.
+         */
+        const CONFIG = {
+            camera: {
+                fov: 75,
+                near: 0.1,
+                far: 1000,
+                height: 1.6, // Player eye height in meters
+            },
+            physics: {
+                accel: 50.0,        // Movement acceleration (m/s^2)
+                sprintMultiplier: 1.8, // Speed boost when holding Shift
+                friction: 10.0,     // Damping coefficient for smooth stopping
+                maxSpeed: 12.0,     // Top walking speed (m/s)
+            },
+            controls: {
+                mouseSensitivity: 0.0022, // Mouse sensitivity in radians/pixel
+            },
+            graphics: {
+                shadows: true,
+                maxPixelRatio: 2, // Cap pixel ratio to preserve GPU perf on 4K/Retina displays
+            }
+        };
+
+        /**
+         * GAME STATE CLASS
+         * Holds runtime instances, input states, and game loop metrics.
+         */
+        class GameEngine {
+            constructor() {
+                // Core Three.js components
+                this.container = document.getElementById('game-canvas');
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+
+                // Lighting reference
+                this.dirLight = null;
+
+                // Input State
+                this.keys = {
+                    forward: false,
+                    backward: false,
+                    left: false,
+                    right: false,
+                    sprint: false
+                };
+                this.isPointerLocked = false;
+
+                // Camera orientation tracking (yaw and pitch in radians)
+                // Pitch is rotation around local X-axis (up/down look)
+                // Yaw is rotation around global Y-axis (left/right look)
+                this.pitch = 0;
+                this.yaw = 0;
+
+                // Player physics state
+                this.position = new THREE.Vector3(0, CONFIG.camera.height, 0);
+                this.velocity = new THREE.Vector3(0, 0, 0);
+
+                // Game Loop & Timing
+                this.clock = new THREE.Clock();
+                this.lastTime = performance.now();
+                this.frameCount = 0;
+                this.fpsTimer = 0;
+                this.currentFPS = 60;
+                this.frameTime = 16.6;
+
+                // UI elements
+                this.blocker = document.getElementById('blocker');
+                this.fpsValElem = document.getElementById('fps-val');
+                this.frameTimeValElem = document.getElementById('frametime-val');
+                this.posValElem = document.getElementById('pos-val');
+                this.velValElem = document.getElementById('vel-val');
+
+                // Bind methods to preserve `this` context
+                this.animate = this.animate.bind(this);
+                this.onWindowResize = this.onWindowResize.bind(this);
+                this.onKeyDown = this.onKeyDown.bind(this);
+                this.onKeyUp = this.onKeyUp.bind(this);
+                this.onMouseMove = this.onMouseMove.bind(this);
+            }
+
+            /**
+             * INITIALIZATION
+             * Sets up WebGL, Scene, Camera, Lights, Objects, Inputs, and starts the loop.
+             */
+            init() {
+                console.log("[Engine] Initializing 3D Game Engine...");
+
+                // 1. WebGL Support Check
+                if (!this.checkWebGLSupport()) {
+                    this.showError("WebGL is not supported or disabled in your browser.");
+                    return;
+                }
+
+                try {
+                    // 2. Initialize Three.js Scene, Camera, and Renderer
+                    this.setupEngine();
+
+                    // 3. Setup Lights & Environment
+                    this.setupLighting();
+                    this.setupEnvironment();
+
+                    // 4. Attach Event Listeners & Pointer Lock
+                    this.setupInputListeners();
+
+                    // 5. Initial Resize Trigger
+                    this.onWindowResize();
+
+                    console.log("[Engine] Initialization complete. Starting game loop.");
+
+                    // 6. Start Loop
+                    this.clock.start();
+                    requestAnimationFrame(this.animate);
+
+                } catch (err) {
+                    console.error("[Engine] Critical initialization failure:", err);
+                    this.showError("Failed to initialize 3D scene: " + err.message);
+                }
+            }
+
+            /**
+             * Checks whether WebGL rendering context is available.
+             */
+            checkWebGLSupport() {
+                try {
+                    const canvas = document.createElement('canvas');
+                    return !!(window.WebGLRenderingContext &&
+                        (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')));
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            /**
+             * 2. ENGINE CONFIGURATION
+             * Sets up Scene, Camera, and WebGLRenderer with high-performance defaults.
+             */
+            setupEngine() {
+                // Scene setup
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x68b0d8); // Atmospheric sky blue
+                this.scene.fog = new THREE.FogExp2(0x68b0d8, 0.012); // Fog adds depth & hides distant clipping
+
+                // First-Person Camera setup
+                // PerspectiveCamera(fov, aspect, near, far)
+                // - fov: Field of view (75 deg recommended for standard 3D action)
+                // - aspect: Ratio of screen width to height
+                // - near/far: Clipping planes defining view frustum
+                const aspect = window.innerWidth / window.innerHeight;
+                this.camera = new THREE.PerspectiveCamera(
+                    CONFIG.camera.fov,
+                    aspect,
+                    CONFIG.camera.near,
+                    CONFIG.camera.far
+                );
+                this.camera.position.copy(this.position);
+                // Ensure camera rotation order is YXZ (Yaw first, then Pitch) to prevent gimbal lock
+                this.camera.rotation.order = 'YXZ';
+
+                // WebGL Renderer Setup
+                this.renderer = new THREE.WebGLRenderer({
+                    canvas: this.container,
+                    antialias: true,              // Smooth jagged geometry edges
+                    powerPreference: "high-performance" // Request discrete GPU if available
+                });
+
+                // Optimization: Limit pixel ratio to max 2 to prevent extreme pixel counts on Retina/4K displays
+                const pixelRatio = Math.min(window.devicePixelRatio, CONFIG.graphics.maxPixelRatio);
+                this.renderer.setPixelRatio(pixelRatio);
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+
+                // Enable shadow maps for realistic depth perception
+                if (CONFIG.graphics.shadows) {
+                    this.renderer.shadowMap.enabled = true;
+                    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft shadows
+                }
+
+                // Modern color management
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.0;
+            }
+
+            /**
+             * LIGHTING SETUP
+             * Creates ambient and directional lighting to ensure crisp 3D visualization.
+             */
+            setupLighting() {
+                // Ambient Light: Provides soft, omnidirectional base illumination so shadow areas aren't pitch black
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+                this.scene.add(ambientLight);
+
+                // Hemisphere Light: Simulates sky color (blueish) from top and ground color (brownish) from bottom
+                const hemiLight = new THREE.HemisphereLight(0x87ceeb, 0x3d2817, 0.4);
+                hemiLight.position.set(0, 50, 0);
+                this.scene.add(hemiLight);
+
+                // Directional Light: Simulates direct sunlight with shadow generation
+                this.dirLight = new THREE.DirectionalLight(0xfffaed, 1.2);
+                this.dirLight.position.set(50, 80, 30);
+                this.dirLight.castShadow = true;
+
+                // Shadow camera configuration
+                const d = 60;
+                this.dirLight.shadow.camera.left = -d;
+                this.dirLight.shadow.camera.right = d;
+                this.dirLight.shadow.camera.top = d;
+                this.dirLight.shadow.camera.bottom = -d;
+                this.dirLight.shadow.camera.near = 1;
+                this.dirLight.shadow.camera.far = 200;
+                this.dirLight.shadow.mapSize.width = 2048; // Crisp 2K shadow map
+                this.dirLight.shadow.mapSize.height = 2048;
+                this.dirLight.shadow.bias = -0.0005;
+
+                this.scene.add(this.dirLight);
+            }
+
+            /**
+             * ENVIRONMENT SETUP
+             * Builds a large ground plane with grid guidelines and landmark 3D objects.
+             */
+            setupEnvironment() {
+                // 1. Large Ground Plane
+                const groundSize = 300;
+                const groundGeo = new THREE.PlaneGeometry(groundSize, groundSize);
+
+                // Material with subtle grid pattern visual
+                const groundMat = new THREE.MeshStandardMaterial({
+                    color: 0x2e3440,
+                    roughness: 0.8,
+                    metalness: 0.1
+                });
+
+                const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+                groundMesh.rotation.x = -Math.PI / 2; // Rotate flat to form horizontal floor
+                groundMesh.receiveShadow = true;
+                this.scene.add(groundMesh);
+
+                // 2. Ground Grid Helper (visual grid lines for spatial velocity feedback)
+                const gridHelper = new THREE.GridHelper(groundSize, 60, 0x4facfe, 0x434c5e);
+                gridHelper.position.y = 0.01; // Slightly above ground to prevent Z-fighting depth flickering
+                this.scene.add(gridHelper);
+
+                // 3. Reference 3D City/Landmark Buildings (Cubes & Pillars)
+                // Scatter varied 3D objects so player movement and orientation are clearly visible
+                const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+                // Palette of vibrant colors for objects
+                const colors = [0xff4b5c, 0x00e676, 0xffb703, 0x00f2fe, 0x9d4edd, 0xff70a6];
+
+                // Central Plaza Pillar
+                const centerPillarMat = new THREE.MeshStandardMaterial({ color: 0x00f2fe, roughness: 0.3 });
+                const centerPillar = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 12, 16), centerPillarMat);
+                centerPillar.position.set(0, 6, -15);
+                centerPillar.castShadow = true;
+                centerPillar.receiveShadow = true;
+                this.scene.add(centerPillar);
+
+                // Random Buildings / Obstacles
+                for (let i = 0; i < 40; i++) {
+                    const color = colors[i % colors.length];
+                    const mat = new THREE.MeshStandardMaterial({
+                        color: color,
+                        roughness: 0.4,
+                        metalness: 0.2
+                    });
+
+                    const mesh = new THREE.Mesh(boxGeo, mat);
+
+                    // Random dimensions
+                    const width = 2 + Math.random() * 4;
+                    const height = 4 + Math.random() * 16;
+                    const depth = 2 + Math.random() * 4;
+                    mesh.scale.set(width, height, depth);
+
+                    // Random position around ground (keeping spawn area clear)
+                    let x = (Math.random() - 0.5) * 200;
+                    let z = (Math.random() - 0.5) * 200;
+                    if (Math.abs(x) < 8 && Math.abs(z) < 8) {
+                        x += 15; // Shift away from origin spawn point
+                    }
+
+                    mesh.position.set(x, height / 2, z);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+
+                    this.scene.add(mesh);
+                }
+            }
+
+            /**
+             * 4. INPUT HANDLING & POINTER LOCK
+             * Sets up event listeners for keyboard navigation and Pointer Lock API for camera mouse control.
+             */
+            setupInputListeners() {
+                // Pointer Lock Request on overlay click
+                this.blocker.addEventListener('click', () => {
+                    this.container.requestPointerLock();
+                });
+
+                // Listen for Pointer Lock status changes
+                document.addEventListener('pointerlockchange', () => {
+                    if (document.pointerLockElement === this.container) {
+                        this.isPointerLocked = true;
+                        this.blocker.style.display = 'none';
+                        console.log("[Input] Pointer Lock enabled.");
+                    } else {
+                        this.isPointerLocked = false;
+                        this.blocker.style.display = 'flex';
+                        console.log("[Input] Pointer Lock disabled.");
+                    }
+                });
+
+                document.addEventListener('pointerlockerror', (err) => {
+                    console.error("[Input] Pointer Lock Error:", err);
+                });
+
+                // Window Resize Handler
+                window.addEventListener('resize', this.onWindowResize);
+
+                // Keyboard Listeners
+                window.addEventListener('keydown', this.onKeyDown);
+                window.addEventListener('keyup', this.onKeyUp);
+
+                // Mouse Movement Listener (for First-Person look)
+                document.addEventListener('mousemove', this.onMouseMove);
+            }
+
+            /**
+             * Keyboard Press Handler
+             */
+            onKeyDown(event) {
+                switch (event.code) {
+                    case 'KeyW':
+                    case 'ArrowUp':
+                        this.keys.forward = true;
+                        break;
+                    case 'KeyS':
+                    case 'ArrowDown':
+                        this.keys.backward = true;
+                        break;
+                    case 'KeyA':
+                    case 'ArrowLeft':
+                        this.keys.left = true;
+                        break;
+                    case 'KeyD':
+                    case 'ArrowRight':
+                        this.keys.right = true;
+                        break;
+                    case 'ShiftLeft':
+                    case 'ShiftRight':
+                        this.keys.sprint = true;
+                        break;
+                }
+            }
+
+            /**
+             * Keyboard Release Handler
+             */
+            onKeyUp(event) {
+                switch (event.code) {
+                    case 'KeyW':
+                    case 'ArrowUp':
+                        this.keys.forward = false;
+                        break;
+                    case 'KeyS':
+                    case 'ArrowDown':
+                        this.keys.backward = false;
+                        break;
+                    case 'KeyA':
+                    case 'ArrowLeft':
+                        this.keys.left = false;
+                        break;
+                    case 'KeyD':
+                    case 'ArrowRight':
+                        this.keys.right = false;
+                        break;
+                    case 'ShiftLeft':
+                    case 'ShiftRight':
+                        this.keys.sprint = false;
+                        break;
+                }
+            }
+
+            /**
+             * Mouse Movement Handler (First-Person Camera Orientation)
+             * Calculates pitch (X-axis look up/down) and yaw (Y-axis look left/right).
+             * Prevents gimbal lock by clamping pitch between -89° and +89°.
+             */
+            onMouseMove(event) {
+                if (!this.isPointerLocked) return;
+
+                // Extract mouse displacement deltas
+                const movementX = event.movementX || 0;
+                const movementY = event.movementY || 0;
+
+                // Adjust Yaw (Left/Right) and Pitch (Up/Down) using sensitivity
+                this.yaw -= movementX * CONFIG.controls.mouseSensitivity;
+                this.pitch -= movementY * CONFIG.controls.mouseSensitivity;
+
+                // GIMBAL LOCK PREVENTION:
+                // Clamp pitch angle strictly between -PI/2 (+89.5 deg) and +PI/2 (-89.5 deg)
+                // This prevents the camera from flipping upside down at zenith/nadir.
+                const maxPitch = (Math.PI / 2) - 0.01; // ~89.4 degrees
+                this.pitch = Math.max(-maxPitch, Math.min(maxPitch, this.pitch));
+            }
+
+            /**
+             * Resizes camera aspect ratio and WebGL viewport dynamically.
+             */
+            onWindowResize() {
+                const width = window.innerWidth;
+                const height = window.innerHeight;
+
+                this.camera.aspect = width / height;
+                this.camera.updateProjectionMatrix();
+
+                this.renderer.setSize(width, height);
+            }
+
+            /**
+             * PLAYER PHYSICS & MOVEMENT UPDATE
+             * Smooth velocity-based movement with frame-rate independent acceleration & friction.
+             */
+            updatePhysics(dt) {
+                // 1. Calculate friction / damping factor based on elapsed delta time
+                // Damping formula: velocity = velocity * exp(-friction * dt)
+                const damping = Math.exp(-CONFIG.physics.friction * dt);
+                this.velocity.x *= damping;
+                this.velocity.z *= damping;
+
+                // 2. Determine raw input movement vector (in local camera space)
+                const inputDir = new THREE.Vector3();
+                if (this.keys.forward) inputDir.z -= 1;
+                if (this.keys.backward) inputDir.z += 1;
+                if (this.keys.left) inputDir.x -= 1;
+                if (this.keys.right) inputDir.x += 1;
+
+                // Normalize input vector so diagonal movement isn't faster
+                if (inputDir.lengthSq() > 0) {
+                    inputDir.normalize();
+
+                    // Apply sprint speed multiplier if Shift is held
+                    const currentAccel = CONFIG.physics.accel * (this.keys.sprint ? CONFIG.physics.sprintMultiplier : 1.0);
+
+                    // 3. Transform movement vector to align with Camera Yaw direction (Horizontal Ground Plane)
+                    // We construct a forward vector based ONLY on horizontal yaw (ignoring vertical camera pitch)
+                    const forwardVector = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+                    const rightVector = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+
+                    // Combine input components with forward/right direction vectors
+                    const moveVector = new THREE.Vector3()
+                        .addScaledVector(forwardVector, -inputDir.z)
+                        .addScaledVector(rightVector, inputDir.x);
+
+                    // Apply acceleration scaled by delta time
+                    this.velocity.x += moveVector.x * currentAccel * dt;
+                    this.velocity.z += moveVector.z * currentAccel * dt;
+                }
+
+                // 4. Update player position by integrating velocity over delta time
+                this.position.x += this.velocity.x * dt;
+                this.position.z += this.velocity.z * dt;
+
+                // Keep player at standard eye height on flat floor
+                this.position.y = CONFIG.camera.height;
+
+                // 5. Apply updated position and orientation (Euler angles) to the Camera
+                this.camera.position.copy(this.position);
+                this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+            }
+
+            /**
+             * 3. GAME LOOP ARCHITECTURE
+             * Stable, frame-rate independent game loop running via requestAnimationFrame.
+             * Order of execution:
+             *   1. Delta time computation & clamping
+             *   2. Input processing & physics update
+             *   3. Camera update
+             *   4. Scene rendering
+             *   5. Performance & HUD telemetry updates
+             */
+            animate(now) {
+                requestAnimationFrame(this.animate);
+
+                // Compute delta time in seconds
+                let dt = this.clock.getDelta();
+
+                // Delta time clamping / throttling:
+                // Cap max delta time to 0.1s (10 FPS) to prevent physics glitches when tab loses focus or lags
+                dt = Math.min(dt, 0.1);
+
+                // 1. Update Physics & Camera Transformation
+                this.updatePhysics(dt);
+
+                // 2. Render Scene
+                this.renderer.render(this.scene, this.camera);
+
+                // 3. Update FPS Telemetry & HUD Display
+                this.updateMetrics(now, dt);
+            }
+
+            /**
+             * Performance metrics counter and HUD UI update
+             */
+            updateMetrics(now, dt) {
+                this.frameCount++;
+
+                // Update HUD metrics every 0.25 seconds to keep text readable
+                if (now - this.fpsTimer > 250) {
+                    this.currentFPS = Math.round((this.frameCount * 1000) / (now - this.fpsTimer));
+                    this.frameTime = (dt * 1000).toFixed(1);
+                    this.frameCount = 0;
+                    this.fpsTimer = now;
+
+                    // Update DOM elements
+                    this.fpsValElem.textContent = this.currentFPS;
+                    this.frameTimeValElem.textContent = `${this.frameTime} ms`;
+                    this.posValElem.textContent = `${this.position.x.toFixed(1)}, ${this.position.y.toFixed(1)}, ${this.position.z.toFixed(1)}`;
+
+                    const speed = Math.sqrt(this.velocity.x * this.velocity.x + this.velocity.z * this.velocity.z);
+                    this.velValElem.textContent = speed.toFixed(1);
+                }
+            }
+
+            /**
+             * Display modal overlay on fatal error
+             */
+            showError(msg) {
+                const modal = document.getElementById('error-modal');
+                const text = document.getElementById('error-text');
+                text.textContent = msg;
+                modal.style.display = 'block';
+            }
+        }
+
+        // Initialize and launch game engine once DOM is loaded
+        window.addEventListener('DOMContentLoaded', () => {
+            const engine = new GameEngine();
+            engine.init();
+        });
+    </script>
+</body>
+</html>
